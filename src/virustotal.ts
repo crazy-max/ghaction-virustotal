@@ -84,7 +84,7 @@ export class VirusTotal {
       data.url = `https://www.virustotal.com/monitor/analyses/item:${data.id}`;
       return data;
     } catch (error) {
-      throw new Error(`Cannot send ${name} to VirusTotal Monitor at ${itemPath}: ${error}`);
+      throw new Error(`Cannot send ${name} to VirusTotal Monitor at ${itemPath}: ${error}`, {cause: error});
     }
   }
 }
