@@ -2583,7 +2583,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"glob@npm:^13.0.0, glob@npm:^13.0.6":
+"glob@npm:^13.0.0":
   version: 13.0.6
   resolution: "glob@npm:13.0.6"
   dependencies:
@@ -2594,7 +2594,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"glob@npm:^14.0.3, glob@npm:^14.0.5":
+"glob@npm:^14.0.0, glob@npm:^14.0.3, glob@npm:^14.0.5":
   version: 14.0.7
   resolution: "glob@npm:14.0.7"
   dependencies:
@@ -4644,7 +4644,7 @@ __metadata:
     eslint-plugin-prettier: "npm:^5.5.7"
     form-data: "npm:^4.0.5"
     generate-license-file: "npm:^4.2.5"
-    glob: "npm:^13.0.6"
+    glob: "npm:^14.0.0"
     globals: "npm:^17.15.0"
     limiter: "npm:^3.0.0"
     mime: "npm:^4.1.0"
