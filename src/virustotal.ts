@@ -1,8 +1,9 @@
+import {createHash} from 'crypto';
 import {lstatSync, readFileSync} from 'fs';
 import {basename, posix} from 'path';
 
 import * as core from '@actions/core';
-import axios, {AxiosInstance, AxiosResponse} from 'axios';
+import axios, {AxiosInstance} from 'axios';
 import FormData from 'form-data';
 import mime from 'mime';
 
@@ -33,7 +34,7 @@ export class VirusTotal {
     });
   }
 
-  public async files(filename: string): Promise<UploadData | undefined> {
+  public async files(filename: string): Promise<UploadData> {
     const {name, mime, size, file} = asset(filename);
     const fd = new FormData();
     fd.append('file', file, {
@@ -43,11 +44,14 @@ export class VirusTotal {
     });
 
     try {
-      const upload = await this.postFile(await this.uploadUrl('/files', size), fd, name);
-      if (!upload) {
-        return;
+      const upload = await this.postFile(await this.uploadUrl('/files', size), fd);
+      if ('duplicate' in upload) {
+        const sha256 = createHash('sha256').update(file).digest('hex');
+        const url = `https://www.virustotal.com/gui/file/${sha256}/detection`;
+        core.warning(`Skipping upload of ${name}: ${upload.duplicate}. File report: ${url}`);
+        return {id: sha256, type: 'file', url};
       }
-      const data = upload.data.data;
+      const data = upload.data;
       data.url = `https://www.virustotal.com/gui/file-analysis/${data.id}/detection`;
       return data;
     } catch (error) {
@@ -69,11 +73,12 @@ export class VirusTotal {
     fd.append('path', itemPath);
 
     try {
-      const upload = await this.postFile(await this.uploadUrl('/monitor/items', size), fd, itemPath);
-      if (!upload) {
+      const upload = await this.postFile(await this.uploadUrl('/monitor/items', size), fd);
+      if ('duplicate' in upload) {
+        core.warning(`Skipping ${itemPath}: ${upload.duplicate}`);
         return;
       }
-      const data = upload.data.data;
+      const data = upload.data;
       data.url = `https://www.virustotal.com/monitor/analyses/item:${data.id}`;
       return data;
     } catch (error) {
@@ -81,13 +86,16 @@ export class VirusTotal {
     }
   }
 
-  private async postFile(url: string, form: FormData, name: string): Promise<AxiosResponse<{data: UploadData}> | undefined> {
+  private async postFile(url: string, form: FormData): Promise<{data: UploadData} | {duplicate: string}> {
     try {
-      return await this.instance.post(url, form.getBuffer(), {headers: form.getHeaders()});
+      const response = await this.instance.post<{data: UploadData}>(url, form.getBuffer(), {headers: form.getHeaders()});
+      return response.data;
     } catch (error) {
-      if (axios.isAxiosError(error) && error.response?.status === 409 && error.response.data?.error?.code === 'AlreadyExistsError') {
-        core.warning(`Skipping ${name}: VirusTotal reports that the resource already exists.`);
-        return;
+      if (axios.isAxiosError(error) && error.response?.status === 409) {
+        const code = error.response.data?.error?.code;
+        if (code === 'AlreadyExistsError' || code === 'AlreadySubmittedError') {
+          return {duplicate: this.describeError(error)};
+        }
       }
       throw error;
     }

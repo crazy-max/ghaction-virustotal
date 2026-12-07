@@ -73,7 +73,7 @@ async function runForLocalFiles(vt: VirusTotal, limiter: RateLimiter | undefined
       const upload = inputs.vtMonitor ? await vt.monitorItems(filepath, inputs.monitorPath) : await vt.files(filepath);
       if (upload) {
         uploads.push({name: filepath, url: upload.url});
-        core.info(`${filepath} successfully uploaded. Check detection analysis at ${upload.url}`);
+        core.info(`VirusTotal report for ${filepath}: ${upload.url}`);
       }
     });
   });
@@ -102,7 +102,7 @@ async function runForRelease(release: ghrelease.Release, vt: VirusTotal, limiter
       const upload = inputs.vtMonitor ? await vt.monitorItems(filepath, inputs.monitorPath) : await vt.files(filepath);
       if (upload) {
         uploads.push({name: asset.name, url: upload.url});
-        core.info(`${asset.name} successfully uploaded. Check detection analysis at ${upload.url}`);
+        core.info(`VirusTotal report for ${asset.name}: ${upload.url}`);
       }
     });
   });
