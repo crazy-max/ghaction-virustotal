@@ -1,5 +1,6 @@
 import * as fs from 'fs';
 
+import * as core from '@actions/core';
 import * as github from '@actions/github';
 
 export interface Release {
@@ -8,7 +9,7 @@ export interface Release {
   html_url: string;
   tag_name: string;
   name: string;
-  body: string;
+  body: string | null;
   target_commitish: string;
   draft: boolean;
   prerelease: boolean;
@@ -83,16 +84,29 @@ export const downloadReleaseAsset = async (octokit: ReturnType<typeof github.get
   return assetPath;
 };
 
-export const updateReleaseBody = async (octokit: ReturnType<typeof github.getOctokit>, release: Release): Promise<Release> => {
-  return (
-    await octokit.rest.repos
-      .updateRelease({
-        ...github.context.repo,
-        release_id: release.id,
-        body: release.body
-      })
-      .catch(error => {
-        throw new Error(`Cannot update release body: ${error}`);
-      })
-  ).data as Release;
+export const updateReleaseBody = async (octokit: ReturnType<typeof github.getOctokit>, releaseId: number, mode: 'files' | 'monitor', report: string): Promise<void> => {
+  const release = await getRelease(octokit, releaseId);
+  const body = release.body ?? '';
+  const marker = `ghaction-virustotal:${mode}`;
+  const section = `<!-- ${marker}:start -->\n${report}\n<!-- ${marker}:end -->`;
+  const markers = [...body.matchAll(new RegExp(`^<!-- ${marker}:(start|end) -->$`, 'gm'))];
+  let updatedBody: string;
+  if (markers.length === 0) {
+    updatedBody = body ? `${body}\n\n${section}` : section;
+  } else if (markers.length === 2 && markers[0][1] === 'start' && markers[1][1] === 'end') {
+    const start = markers[0].index;
+    const end = markers[1].index + markers[1][0].length;
+    if (body.slice(start, end).replaceAll('\r\n', '\n') === section) {
+      return;
+    }
+    updatedBody = body.slice(0, start) + section + body.slice(end);
+  } else {
+    core.warning(`Skipping release body update: expected one matching pair of ${marker} markers`);
+    return;
+  }
+  try {
+    await octokit.rest.repos.updateRelease({...github.context.repo, release_id: releaseId, body: updatedBody});
+  } catch (error) {
+    throw new Error(`Cannot update release body: ${error}`, {cause: error});
+  }
 };

@@ -29,7 +29,7 @@ inputs:
     default: 'true'
     required: false
   update_release_body:
-    description: 'If enabled, analysis link(s) will be appended to the release body'
+    description: 'Write or refresh the report links in the release body'
     default: 'false'
     required: true
   github_token:

@@ -96,8 +96,7 @@ jobs:
             \.exe$
 ```
 
-If you set `update_release_body: true` input, analysis link(s) will be appended
-to the release body:
+Set `update_release_body: true` to include report links in the release notes.
 
 ```yaml
 name: released
@@ -172,7 +171,7 @@ Following inputs can be used as `step.with` keys
 | `vt_monitor`               | Bool   | `false` | If enabled, files will be uploaded to [VirusTotal Monitor](https://docs.virustotal.com/reference/software-publishers) endpoint                                                                            |
 | `monitor_path`**¹**        | String | `/`     | A path relative to current monitor user root folder to upload files                                                                                                                                       |
 | `summary`                  | Bool   | `true`  | Write VirusTotal report links to the [job summary](#job-summary).                                                                                                                                         |
-| `update_release_body`**²** | Bool   | `false` | If enabled, analysis link(s) will be appended to the release body                                                                                                                                         |
+| `update_release_body`**²** | Bool   | `false` | Write or refresh the report links in the release body                                                                                                                                                     |
 | `github_token`**³**        | String |         | [GitHub Token](https://help.github.com/en/actions/configuring-and-managing-workflows/authenticating-with-the-github_token) used to create an authenticated client for GitHub API as provided by `secrets` |
 | `request_rate`             | Number | `0`     | Maximum VirusTotal API requests per minute as a non-negative integer. Use `4` or lower for the standard free public API. Set to `0` to disable rate limiting.                                             |
 
@@ -190,6 +189,14 @@ The following outputs are available
 | `analysis`    | String  | Comma-separated VirusTotal report links in `<filename>=<reportURL>` format |
 
 ## Notes
+
+### Release notes
+
+The action reads the latest release notes after scanning. The first run adds a
+report section delimited by HTML comments. Later runs replace that section with
+the current scan results. Regular scans and Monitor scans have separate
+sections. Reports from older versions have no markers and can be removed
+manually after the first update.
 
 ### Job summary
 

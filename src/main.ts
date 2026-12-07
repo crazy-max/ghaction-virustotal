@@ -100,14 +100,11 @@ async function runForRelease(release: ghrelease.Release, vt: VirusTotal) {
   });
   if (inputs.updateReleaseBody && uploads.length > 0) {
     const links = uploads.map(({name, url}) => `  * [\`${name}\`](${url})`);
-    release.body ??= '';
-    if (links.length <= 5) {
-      release.body += `\n\n🛡 [VirusTotal GitHub Action](https://github.com/crazy-max/ghaction-virustotal) analysis:\n${links.join('\n')}`;
-    } else {
-      release.body += `\n\n<details>\n  <summary>🛡 VirusTotal analysis</summary>\n\n${links.join('\n')}\n<sub>These scans were produced by the [VirusTotal GitHub Action](https://github.com/crazy-max/ghaction-virustotal)</sub></details>\n`;
-    }
-    core.debug(`Appending analysis link(s) to release body`);
-    await ghrelease.updateReleaseBody(octokit, release);
+    const report =
+      links.length <= 5
+        ? `🛡 [VirusTotal GitHub Action](https://github.com/crazy-max/ghaction-virustotal) analysis:\n${links.join('\n')}`
+        : `<details>\n  <summary>🛡 VirusTotal analysis</summary>\n\n${links.join('\n')}\n<sub>These scans were produced by the [VirusTotal GitHub Action](https://github.com/crazy-max/ghaction-virustotal)</sub></details>`;
+    await ghrelease.updateReleaseBody(octokit, release.id, inputs.vtMonitor ? 'monitor' : 'files', report);
   }
 }
 
