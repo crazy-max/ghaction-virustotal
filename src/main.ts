@@ -2,7 +2,6 @@ import {lstatSync} from 'fs';
 import * as path from 'path';
 
 import {globSync} from 'glob';
-import {RateLimiter} from 'limiter';
 import * as core from '@actions/core';
 import * as github from '@actions/github';
 import {retry as retryPlugin} from '@octokit/plugin-retry';
@@ -25,13 +24,12 @@ async function run() {
 
     octokit = github.getOctokit(inputs.githubToken, undefined, retryPlugin);
 
-    const limiter = inputs.requestRate > 0 ? new RateLimiter({tokensPerInterval: inputs.requestRate, interval: 'minute'}) : undefined;
-    const vt = new VirusTotal(inputs.vtApiKey);
+    const vt = new VirusTotal(inputs.vtApiKey, inputs.requestRate);
     if (inputs.releaseId !== undefined || github.context.eventName == 'release') {
       const release = await ghrelease.getRelease(octokit, inputs.releaseId ?? github.context.ref.replace('refs/tags/', ''));
-      await runForRelease(release, vt, limiter);
+      await runForRelease(release, vt);
     } else {
-      await runForLocalFiles(vt, limiter);
+      await runForLocalFiles(vt);
     }
 
     await core.group(`Setting output analysis`, async () => {
@@ -59,7 +57,7 @@ async function writeJobSummary() {
   }
 }
 
-async function runForLocalFiles(vt: VirusTotal, limiter: RateLimiter | undefined) {
+async function runForLocalFiles(vt: VirusTotal) {
   const files = inputs.files.flatMap(pattern => globSync(pattern, {windowsPathsNoEscape: process.platform === 'win32'}).filter(file => lstatSync(file).isFile()));
   if (files.length == 0) {
     core.warning(`No files were found. Please check the 'files' input.`);
@@ -68,10 +66,6 @@ async function runForLocalFiles(vt: VirusTotal, limiter: RateLimiter | undefined
 
   await core.group(`${files.length} file(s) will be sent to VirusTotal for analysis`, async () => {
     for (const filepath of files) {
-      if (limiter !== undefined) {
-        const remainingRequests = await limiter.removeTokens(1);
-        core.debug(`limiter: remaining requests: ${remainingRequests}`);
-      }
       const upload = inputs.vtMonitor ? await vt.monitorItems(filepath, inputs.monitorPath) : await vt.files(filepath);
       if (upload) {
         uploads.push({name: filepath, url: upload.url});
@@ -81,7 +75,7 @@ async function runForLocalFiles(vt: VirusTotal, limiter: RateLimiter | undefined
   });
 }
 
-async function runForRelease(release: ghrelease.Release, vt: VirusTotal, limiter: RateLimiter | undefined) {
+async function runForRelease(release: ghrelease.Release, vt: VirusTotal) {
   core.info(`Preparing to scan assets for release ${release.tag_name}...`);
 
   const assets = await ghrelease.getReleaseAssets(octokit, release, inputs.files);
@@ -96,10 +90,6 @@ async function runForRelease(release: ghrelease.Release, vt: VirusTotal, limiter
     };
     for (const asset of assets) {
       core.info(`Downloading release asset ${asset.name}...`);
-      if (limiter !== undefined) {
-        const remainingRequests = await limiter.removeTokens(1);
-        core.debug(`Limiter: remaining requests: ${remainingRequests}`);
-      }
       const filepath = await ghrelease.downloadReleaseAsset(octokit, asset, path.join(context.tmpDir(), asset.name), dlretrycb);
       const upload = inputs.vtMonitor ? await vt.monitorItems(filepath, inputs.monitorPath) : await vt.files(filepath);
       if (upload) {

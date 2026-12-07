@@ -71,6 +71,37 @@ describe('virustotal', () => {
     }
   });
 
+  it('takes one token before every VirusTotal request across uploads', async () => {
+    const events: string[] = [];
+    const uploadUrl = 'https://upload.example.com/one-time';
+    const client = axios.create({
+      adapter: async config => {
+        events.push(`${config.method} ${config.url}`);
+        return {config, headers: {}, status: 200, statusText: 'OK', data: {data: config.method === 'get' ? uploadUrl : {id: 'item-id'}}};
+      }
+    });
+    const largeFile = createUniqueAssetFile();
+    const create = vi.spyOn(axios, 'create').mockReturnValue(client);
+    vi.useFakeTimers({toFake: ['performance', 'setTimeout', 'clearTimeout']});
+    try {
+      const vt = new VirusTotal('test', 1);
+      await vt.files(path.join(fixturesDir, 'data/foo/bar.txt'));
+      fs.truncateSync(largeFile, 32 * 1024 * 1024);
+      const upload = vt.monitorItems(largeFile);
+      await vi.advanceTimersByTimeAsync(59_999);
+      expect(events).toEqual(['post /files']);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(events).toEqual(['post /files', 'get /monitor/items/upload_url']);
+      await vi.advanceTimersByTimeAsync(1);
+      await upload;
+      expect(events).toEqual(['post /files', 'get /monitor/items/upload_url', `post ${uploadUrl}`]);
+    } finally {
+      vi.useRealTimers();
+      create.mockRestore();
+      fs.rmSync(path.dirname(largeFile), {recursive: true, force: true});
+    }
+  });
+
   it.each([7, 32 * 1024 * 1024])('selects the Monitor upload endpoint for a %i byte file', async size => {
     const uploadFile = createUniqueAssetFile();
     const uploadUrl = 'https://upload.example.com/one-time';

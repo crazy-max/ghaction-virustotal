@@ -174,7 +174,7 @@ Following inputs can be used as `step.with` keys
 | `summary`                  | Bool   | `true`  | Write VirusTotal report links to the [job summary](#job-summary).                                                                                                                                         |
 | `update_release_body`**²** | Bool   | `false` | If enabled, analysis link(s) will be appended to the release body                                                                                                                                         |
 | `github_token`**³**        | String |         | [GitHub Token](https://help.github.com/en/actions/configuring-and-managing-workflows/authenticating-with-the-github_token) used to create an authenticated client for GitHub API as provided by `secrets` |
-| `request_rate`             | Number | `0`     | API request-rate in requests/minute. Set to `4` or lower when using the standard free public API. `0` to disable rate-limit.                                                                              |
+| `request_rate`             | Number | `0`     | Maximum VirusTotal API requests per minute as a non-negative integer. Use `4` or lower for the standard free public API. Set to `0` to disable rate limiting.                                             |
 
 > [!NOTE]
 > * **¹** Only available if `vt_monitor` is enabled.
