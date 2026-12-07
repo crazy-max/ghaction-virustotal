@@ -1,4 +1,5 @@
 import * as fs from 'fs';
+
 import * as github from '@actions/github';
 
 export interface Release {

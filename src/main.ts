@@ -1,4 +1,5 @@
 import * as path from 'path';
+
 import {RateLimiter} from 'limiter';
 import * as core from '@actions/core';
 import * as github from '@actions/github';
@@ -52,16 +53,10 @@ async function runForLocalFiles(vt: VirusTotal, limiter: RateLimiter | undefined
         const remainingRequests = await limiter.removeTokens(1);
         core.debug(`limiter: remaining requests: ${remainingRequests}`);
       }
-      if (inputs.vtMonitor) {
-        await vt.monitorItems(filepath, inputs.monitorPath).then(upload => {
-          outputAnalysis.push(`${filepath}=${upload.url}`);
-          core.info(`${filepath} successfully uploaded to monitor. Check detection analysis at ${upload.url}`);
-        });
-      } else {
-        await vt.files(filepath).then(upload => {
-          outputAnalysis.push(`${filepath}=${upload.url}`);
-          core.info(`${filepath} successfully uploaded. Check detection analysis at ${upload.url}`);
-        });
+      const upload = inputs.vtMonitor ? await vt.monitorItems(filepath, inputs.monitorPath) : await vt.files(filepath);
+      if (upload) {
+        outputAnalysis.push(`${filepath}=${upload.url}`);
+        core.info(`${filepath} successfully uploaded. Check detection analysis at ${upload.url}`);
       }
     });
   });
@@ -78,12 +73,7 @@ async function runForReleaseEvent(vt: VirusTotal, limiter: RateLimiter | undefin
     return;
   }
 
-  if (assets.length <= 5) {
-    release.body = release.body.concat(`\n\n🛡 [VirusTotal GitHub Action](https://github.com/crazy-max/ghaction-virustotal) analysis:`);
-  } else {
-    release.body = release.body.concat(`\n\n<details>\n  <summary>🛡 VirusTotal analysis</summary>\n`);
-  }
-
+  const links: string[] = [];
   core.info(`${assets.length} asset(s) will be sent to VirusTotal for analysis.`);
   await core.group(`${assets.length} asset(s) will be sent to VirusTotal for analysis.`, async () => {
     const dlretrycb = (msg: string): void => {
@@ -95,26 +85,22 @@ async function runForReleaseEvent(vt: VirusTotal, limiter: RateLimiter | undefin
         const remainingRequests = await limiter.removeTokens(1);
         core.debug(`Limiter: remaining requests: ${remainingRequests}`);
       }
-      if (inputs.vtMonitor) {
-        await vt.monitorItems(await ghrelease.downloadReleaseAsset(octokit, asset, path.join(context.tmpDir(), asset.name), dlretrycb), inputs.monitorPath).then(upload => {
-          outputAnalysis.push(`${asset.name}=${upload.url}`);
-          core.info(`${asset.name} successfully uploaded. Check detection analysis at ${upload.url}`);
-          release.body = release.body.concat(`\n  * [\`${asset.name}\`](${upload.url})`);
-        });
-      } else {
-        await vt.files(await ghrelease.downloadReleaseAsset(octokit, asset, path.join(context.tmpDir(), asset.name), dlretrycb)).then(upload => {
-          outputAnalysis.push(`${asset.name}=${upload.url}`);
-          core.info(`${asset.name} successfully uploaded. Check detection analysis at ${upload.url}`);
-          release.body = release.body.concat(`\n  * [\`${asset.name}\`](${upload.url})`);
-        });
+      const filepath = await ghrelease.downloadReleaseAsset(octokit, asset, path.join(context.tmpDir(), asset.name), dlretrycb);
+      const upload = inputs.vtMonitor ? await vt.monitorItems(filepath, inputs.monitorPath) : await vt.files(filepath);
+      if (upload) {
+        outputAnalysis.push(`${asset.name}=${upload.url}`);
+        core.info(`${asset.name} successfully uploaded. Check detection analysis at ${upload.url}`);
+        links.push(`  * [\`${asset.name}\`](${upload.url})`);
       }
     });
   });
-  if (assets.length > 5) {
-    release.body = release.body.concat(`\n<sub>These scans were produced by the [VirusTotal GitHub Action](https://github.com/crazy-max/ghaction-virustotal)</sub></details>\n`);
-  }
-
-  if (/true/i.test(core.getInput('update_release_body'))) {
+  if (inputs.updateReleaseBody && links.length > 0) {
+    release.body ??= '';
+    if (links.length <= 5) {
+      release.body += `\n\n🛡 [VirusTotal GitHub Action](https://github.com/crazy-max/ghaction-virustotal) analysis:\n${links.join('\n')}`;
+    } else {
+      release.body += `\n\n<details>\n  <summary>🛡 VirusTotal analysis</summary>\n\n${links.join('\n')}\n<sub>These scans were produced by the [VirusTotal GitHub Action](https://github.com/crazy-max/ghaction-virustotal)</sub></details>\n`;
+    }
     core.debug(`Appending analysis link(s) to release body`);
     await ghrelease.updateReleaseBody(octokit, release);
   }
