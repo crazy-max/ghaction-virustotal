@@ -25,8 +25,9 @@ async function run() {
 
     const limiter = inputs.requestRate > 0 ? new RateLimiter({tokensPerInterval: inputs.requestRate, interval: 'minute'}) : undefined;
     const vt = new VirusTotal(inputs.vtApiKey);
-    if (github.context.eventName == 'release') {
-      await runForReleaseEvent(vt, limiter);
+    if (inputs.releaseId !== undefined || github.context.eventName == 'release') {
+      const release = await ghrelease.getRelease(octokit, inputs.releaseId ?? github.context.ref.replace('refs/tags/', ''));
+      await runForRelease(release, vt, limiter);
     } else {
       await runForLocalFiles(vt, limiter);
     }
@@ -62,10 +63,8 @@ async function runForLocalFiles(vt: VirusTotal, limiter: RateLimiter | undefined
   });
 }
 
-async function runForReleaseEvent(vt: VirusTotal, limiter: RateLimiter | undefined) {
-  core.info(`Release event detected for ${github.context.ref} in this workflow. Preparing to scan assets...`);
-
-  const release = await ghrelease.getRelease(octokit, github.context.ref.replace('refs/tags/', ''));
+async function runForRelease(release: ghrelease.Release, vt: VirusTotal, limiter: RateLimiter | undefined) {
+  core.info(`Preparing to scan assets for release ${release.tag_name}...`);
 
   const assets = await ghrelease.getReleaseAssets(octokit, release, inputs.files);
   if (assets.length == 0) {
