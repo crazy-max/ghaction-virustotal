@@ -1,10 +1,4 @@
-import * as fs from 'fs';
-import * as os from 'os';
-import * as path from 'path';
-
 import * as core from '@actions/core';
-
-let _tmpDir: string;
 
 export interface Inputs {
   vtApiKey: string;
@@ -16,13 +10,6 @@ export interface Inputs {
   updateReleaseBody: boolean;
   githubToken: string;
   requestRate: number;
-}
-
-export function tmpDir(): string {
-  if (!_tmpDir) {
-    _tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ghaction-virustotal-')).split(path.sep).join(path.posix.sep);
-  }
-  return _tmpDir;
 }
 
 export async function getInputs(): Promise<Inputs> {

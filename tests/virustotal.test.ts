@@ -3,9 +3,12 @@ import {randomBytes, randomUUID} from 'crypto';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import {createServer} from 'node:http';
+import {once} from 'node:events';
+import {AddressInfo} from 'node:net';
 import axios from 'axios';
 
-import {mimeOrDefault, asset, VirusTotal} from '../src/virustotal.js';
+import {mimeOrDefault, VirusTotal} from '../src/virustotal.js';
 
 const fixturesDir = path.join(__dirname, 'fixtures');
 
@@ -18,6 +21,33 @@ const createUniqueAssetFile = (): string => {
 };
 
 describe('virustotal', () => {
+  it('sends a file-backed multipart upload with its content length', async () => {
+    let body = Buffer.alloc(0);
+    let length: string;
+    const server = createServer(async (req, res) => {
+      length = req.headers['content-length'];
+      const chunks = [];
+      for await (const chunk of req) {
+        chunks.push(chunk);
+      }
+      body = Buffer.concat(chunks);
+      res.setHeader('content-type', 'application/json');
+      res.end(JSON.stringify({data: {id: 'analysis-id'}}));
+    });
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    const client = axios.create({baseURL: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, proxy: false});
+    const create = vi.spyOn(axios, 'create').mockReturnValue(client);
+    try {
+      await new VirusTotal('test').files(path.join(fixturesDir, 'data/foo/bar.txt'));
+      expect(Number(length)).toBe(body.length);
+      expect(body.toString()).toContain('name="file"; filename="bar.txt"\r\nContent-Type: text/plain\r\n\r\nscan me\r\n');
+    } finally {
+      create.mockRestore();
+      await server[Symbol.asyncDispose]();
+    }
+  });
+
   describe('mimeOrDefault', () => {
     it('returns a specific mime for common path', async () => {
       expect(mimeOrDefault('foo.tar.gz')).toEqual('application/gzip');
@@ -25,14 +55,6 @@ describe('virustotal', () => {
     it('returns default mime for uncommon path', async () => {
       expect(mimeOrDefault('foo.uncommon')).toEqual('application/octet-stream');
     });
-  });
-
-  it('derives asset info from a path', async () => {
-    const {name, mime, size, file} = asset(path.join(fixturesDir, 'data/foo/bar.txt'));
-    expect(name).toEqual('bar.txt');
-    expect(mime).toEqual('text/plain');
-    expect(size).toEqual(7);
-    expect(file.toString()).toEqual('scan me');
   });
 
   it.skipIf(!process.env.VT_API_KEY)(
@@ -114,8 +136,12 @@ describe('virustotal', () => {
       const upload = await new VirusTotal('test').monitorItems(uploadFile, '/releases');
       expect(get.mock.calls).toEqual(size === 7 ? [] : [['/monitor/items/upload_url']]);
       expect(post.mock.calls[0][0]).toBe(size === 7 ? '/monitor/items' : uploadUrl);
-      const body = post.mock.calls[0][1] as Buffer;
-      expect(body.includes(`name="path"\r\n\r\n/releases/${path.basename(uploadFile)}\r\n`)).toBe(true);
+      const form = post.mock.calls[0][1] as FormData;
+      expect(form.get('path')).toBe(`/releases/${path.basename(uploadFile)}`);
+      const file = form.get('file') as File;
+      expect(file.name).toBe(path.basename(uploadFile));
+      expect(file.type).toBe('text/plain');
+      expect(file.size).toBe(size);
       expect(upload.url).toBe('https://www.virustotal.com/monitor/analyses/item:item-id');
     } finally {
       create.mockRestore();

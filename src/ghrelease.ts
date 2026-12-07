@@ -1,4 +1,5 @@
-import * as fs from 'fs';
+import {createWriteStream} from 'fs';
+import {pipeline} from 'stream/promises';
 
 import * as core from '@actions/core';
 import * as github from '@actions/github';
@@ -48,40 +49,24 @@ export const getReleaseAssets = async (octokit: ReturnType<typeof github.getOcto
   });
 };
 
-export const downloadReleaseAsset = async (octokit: ReturnType<typeof github.getOctokit>, asset: ReleaseAsset, downloadPath: string, retrycb?: (msg: string) => void): Promise<string> => {
-  const retries = 10;
-  const assetPath = await octokit.rest.repos
-    .getReleaseAsset({
+export const downloadReleaseAsset = async (octokit: ReturnType<typeof github.getOctokit>, asset: ReleaseAsset, downloadPath: string): Promise<string> => {
+  try {
+    const response = await octokit.rest.repos.getReleaseAsset({
       ...github.context.repo,
       asset_id: asset.id,
-      headers: {
-        accept: 'application/octet-stream'
-      },
-      request: {
-        retries: retries,
-        retryAfter: 2
-      }
-    })
-    .then(downloadAsset => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      fs.writeFileSync(downloadPath, Buffer.from(downloadAsset.data as any), 'binary');
-      return downloadPath;
-    })
-    .catch(err => {
-      if (retrycb && err.request.request && err.request.request.retryCount) {
-        retrycb(`Download request failed: ${err}. Retrying (${err.request.request.retryCount}/${retries})...`);
-        if (err.request.request.retryCount >= retries) {
-          throw new Error(`Cannot download release asset ${asset.name} (${asset.id}): ${err}`);
-        }
-      }
-      if (!err.request.request || err.request.request.retryCount >= retries) {
-        throw new Error(`Cannot download release asset ${asset.name} (${asset.id}): ${err}`);
-      }
+      headers: {accept: 'application/octet-stream'},
+      request: {retries: 10, retryAfter: 2, parseSuccessResponseBody: false}
     });
-  if (!assetPath) {
-    throw new Error(`Cannot download release asset ${asset.name} (${asset.id})`);
+    // With response parsing disabled, Octokit returns the raw fetch body.
+    const stream: unknown = response.data;
+    if (!(stream instanceof ReadableStream)) {
+      throw new Error('Expected a release asset stream');
+    }
+    await pipeline(stream, createWriteStream(downloadPath));
+    return downloadPath;
+  } catch (error) {
+    throw new Error(`Cannot download release asset ${asset.name} (${asset.id}): ${error}`, {cause: error});
   }
-  return assetPath;
 };
 
 export const updateReleaseBody = async (octokit: ReturnType<typeof github.getOctokit>, releaseId: number, mode: 'files' | 'monitor', report: string): Promise<void> => {

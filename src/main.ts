@@ -1,4 +1,6 @@
-import {lstatSync} from 'fs';
+import {lstatSync, mkdtempSync} from 'fs';
+import {rm} from 'fs/promises';
+import {tmpdir} from 'os';
 import * as path from 'path';
 
 import {globSync} from 'glob';
@@ -85,16 +87,20 @@ async function runForRelease(release: ghrelease.Release, vt: VirusTotal) {
   }
 
   await core.group(`${assets.length} asset(s) will be sent to VirusTotal for analysis.`, async () => {
-    const dlretrycb = (msg: string): void => {
-      core.debug(msg);
-    };
     for (const asset of assets) {
       core.info(`Downloading release asset ${asset.name}...`);
-      const filepath = await ghrelease.downloadReleaseAsset(octokit, asset, path.join(context.tmpDir(), asset.name), dlretrycb);
-      const upload = inputs.vtMonitor ? await vt.monitorItems(filepath, inputs.monitorPath) : await vt.files(filepath);
-      if (upload) {
-        uploads.push({name: asset.name, url: upload.url});
-        core.info(`VirusTotal report for ${asset.name}: ${upload.url}`);
+      const dir = mkdtempSync(path.join(tmpdir(), 'ghaction-virustotal-'));
+      try {
+        const filepath = await ghrelease.downloadReleaseAsset(octokit, asset, path.join(dir, asset.name));
+        const upload = inputs.vtMonitor ? await vt.monitorItems(filepath, inputs.monitorPath) : await vt.files(filepath);
+        if (upload) {
+          uploads.push({name: asset.name, url: upload.url});
+          core.info(`VirusTotal report for ${asset.name}: ${upload.url}`);
+        }
+      } finally {
+        await rm(dir, {recursive: true, force: true, maxRetries: 3}).catch(error => {
+          core.warning(`Cannot remove temporary download directory ${dir}: ${error.message}`);
+        });
       }
     }
   });
