@@ -42,9 +42,8 @@ export class VirusTotal {
       knownLength: size
     });
 
-    const url = await this.uploadUrl('/files', size);
     try {
-      const upload = await this.postFile(url, fd, name);
+      const upload = await this.postFile(await this.uploadUrl('/files', size), fd, name);
       if (!upload) {
         return;
       }
@@ -52,7 +51,7 @@ export class VirusTotal {
       data.url = `https://www.virustotal.com/gui/file-analysis/${data.id}/detection`;
       return data;
     } catch (error) {
-      throw new Error(`Cannot send ${name} to VirusTotal: ${error}`, {cause: error});
+      throw new Error(`Cannot send ${name} to VirusTotal: ${this.describeError(error)}`, {cause: error});
     }
   }
 
@@ -78,7 +77,7 @@ export class VirusTotal {
       data.url = `https://www.virustotal.com/monitor/analyses/item:${data.id}`;
       return data;
     } catch (error) {
-      throw new Error(`Cannot send ${name} to VirusTotal Monitor at ${itemPath}: ${error}`, {cause: error});
+      throw new Error(`Cannot send ${name} to VirusTotal Monitor at ${itemPath}: ${this.describeError(error)}`, {cause: error});
     }
   }
 
@@ -103,6 +102,15 @@ export class VirusTotal {
     }
     const response = await this.instance.get(`${endpoint}/upload_url`);
     return response.data.data;
+  }
+
+  private describeError(error: unknown): string {
+    if (!axios.isAxiosError(error) || !error.response) {
+      return String(error);
+    }
+    const detail = error.response.data?.error;
+    const reason = [detail?.code, detail?.message].filter(value => typeof value === 'string' && value.trim()).join(': ');
+    return `HTTP ${error.response.status}: ${reason || 'VirusTotal returned no error code or message'}`;
   }
 }
 
