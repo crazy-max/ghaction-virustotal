@@ -5,7 +5,6 @@ import * as path from 'path';
 import * as github from '@actions/github';
 
 import * as ghrelease from '../src/ghrelease.js';
-import {asset} from '../src/virustotal.js';
 
 const tmpDir = fs.mkdtempSync(path.join(process.env.TEMP || os.tmpdir(), 'ghrelease-'));
 const octokit = github.getOctokit(process.env.GITHUB_TOKEN);
@@ -39,9 +38,6 @@ describe('github', () => {
       assets = await ghrelease.getReleaseAssets(octokit, release, ['brave-portable-(win32|win64).exe']);
     }
     const releaseAsset = await ghrelease.downloadReleaseAsset(octokit, assets[0], path.join(tmpDir, assets[0].name));
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const {name, size, mime, file} = asset(releaseAsset);
-    expect(size).toEqual(4391936);
-    expect(mime).toEqual('application/octet-stream');
+    expect(fs.statSync(releaseAsset).size).toEqual(4391936);
   });
 });

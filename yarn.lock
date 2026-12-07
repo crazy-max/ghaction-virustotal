@@ -1096,15 +1096,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@types/form-data@npm:^2.5.2":
-  version: 2.5.2
-  resolution: "@types/form-data@npm:2.5.2"
-  dependencies:
-    form-data: "npm:*"
-  checksum: 10/fb38ae90b671dc912152a01143d7342aac273650c0efa6c866d490913fc83d32e8b96e87bd2d6a737e2c8975cc3d63322d702f77935f68fb838c32662dc616fb
-  languageName: node
-  linkType: hard
-
 "@types/json-schema@npm:^7.0.15":
   version: 7.0.15
   resolution: "@types/json-schema@npm:7.0.15"
@@ -2215,7 +2206,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"form-data@npm:*, form-data@npm:^4.0.6":
+"form-data@npm:^4.0.6":
   version: 4.0.6
   resolution: "form-data@npm:4.0.6"
   dependencies:
@@ -3873,7 +3864,6 @@ __metadata:
     "@eslint/js": "npm:^10.0.1"
     "@octokit/core": "npm:^7.0.8"
     "@octokit/plugin-retry": "npm:^8.1.1"
-    "@types/form-data": "npm:^2.5.2"
     "@types/mime": "npm:^4.0.0"
     "@types/node": "npm:^24.19.4"
     "@typescript-eslint/eslint-plugin": "npm:^8.74.0"
@@ -3886,7 +3876,6 @@ __metadata:
     eslint: "npm:^10.16.0"
     eslint-config-prettier: "npm:^10.1.9"
     eslint-plugin-prettier: "npm:^5.5.7"
-    form-data: "npm:^4.0.6"
     generate-license-file: "npm:^4.2.5"
     glob: "npm:^15.0.0"
     globals: "npm:^17.15.0"

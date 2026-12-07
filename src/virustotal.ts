@@ -1,10 +1,9 @@
 import {createHash} from 'crypto';
-import {lstatSync, readFileSync} from 'fs';
+import {openAsBlob} from 'fs';
 import {basename, posix} from 'path';
 
 import * as core from '@actions/core';
 import axios, {AxiosInstance} from 'axios';
-import FormData from 'form-data';
 import {RateLimiter} from 'limiter';
 import mime from 'mime';
 
@@ -12,13 +11,6 @@ interface UploadData {
   id: string;
   type: string;
   url: string;
-}
-
-export interface Asset {
-  name: string;
-  mime: string;
-  size: number;
-  file: Buffer;
 }
 
 export class VirusTotal {
@@ -44,18 +36,15 @@ export class VirusTotal {
   }
 
   public async files(filename: string): Promise<UploadData> {
-    const {name, mime, size, file} = asset(filename);
-    const fd = new FormData();
-    fd.append('file', file, {
-      filename: name,
-      contentType: mime,
-      knownLength: size
-    });
-
+    const name = basename(filename);
     try {
-      const upload = await this.postFile(await this.uploadUrl('/files', size), fd);
+      const upload = await this.postFile('/files', filename);
       if ('duplicate' in upload) {
-        const sha256 = createHash('sha256').update(file).digest('hex');
+        const hash = createHash('sha256');
+        for await (const chunk of upload.file.stream()) {
+          hash.update(chunk);
+        }
+        const sha256 = hash.digest('hex');
         const url = `https://www.virustotal.com/gui/file/${sha256}/detection`;
         core.warning(`Skipping upload of ${name}: ${upload.duplicate}. File report: ${url}`);
         return {id: sha256, type: 'file', url};
@@ -69,20 +58,12 @@ export class VirusTotal {
   }
 
   public async monitorItems(filename: string, path?: string): Promise<UploadData | undefined> {
-    const {name, mime, size, file} = asset(filename);
-    const fd = new FormData();
-    fd.append('file', file, {
-      filename: name,
-      contentType: mime,
-      knownLength: size
-    });
-
+    const name = basename(filename);
     const itemPath: string = posix.join(path ? path : '/', name);
     core.debug(`monitorItems path: ${itemPath}`);
-    fd.append('path', itemPath);
 
     try {
-      const upload = await this.postFile(await this.uploadUrl('/monitor/items', size), fd);
+      const upload = await this.postFile('/monitor/items', filename, itemPath);
       if ('duplicate' in upload) {
         core.warning(`Skipping ${itemPath}: ${upload.duplicate}`);
         return;
@@ -95,15 +76,23 @@ export class VirusTotal {
     }
   }
 
-  private async postFile(url: string, form: FormData): Promise<{data: UploadData} | {duplicate: string}> {
+  private async postFile(endpoint: string, filename: string, itemPath?: string): Promise<{data: UploadData} | {duplicate: string; file: Blob}> {
+    const file = await openAsBlob(filename, {type: mimeOrDefault(filename)});
+    const url = await this.uploadUrl(endpoint, file.size);
+    const form = new FormData();
+    form.append('file', file, basename(filename));
+    if (itemPath) {
+      form.append('path', itemPath);
+    }
     try {
-      const response = await this.instance.post<{data: UploadData}>(url, form.getBuffer(), {headers: form.getHeaders()});
+      // The Node redirect transport buffers streamed request bodies for replay.
+      const response = await this.instance.post<{data: UploadData}>(url, form, {maxRedirects: 0});
       return response.data;
     } catch (error) {
       if (axios.isAxiosError(error) && error.response?.status === 409) {
         const code = error.response.data?.error?.code;
         if (code === 'AlreadyExistsError' || code === 'AlreadySubmittedError') {
-          return {duplicate: this.describeError(error)};
+          return {duplicate: this.describeError(error), file};
         }
       }
       throw error;
@@ -130,15 +119,6 @@ export class VirusTotal {
     return `HTTP ${error.response.status}: ${reason || 'VirusTotal returned no error code or message'}`;
   }
 }
-
-export const asset = (path: string): Asset => {
-  return {
-    name: basename(path),
-    mime: mimeOrDefault(path),
-    size: lstatSync(path).size,
-    file: readFileSync(path)
-  };
-};
 
 export const mimeOrDefault = (path: string): string => {
   return mime.getType(path) || 'application/octet-stream';

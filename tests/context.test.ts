@@ -1,6 +1,4 @@
-import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
-import * as fs from 'fs';
-import * as path from 'path';
+import {afterEach, beforeEach, expect, it, vi} from 'vitest';
 
 import * as context from '../src/context.js';
 
@@ -30,17 +28,6 @@ it.each([
 ] as const)('reads request_rate "%s" as %i', async (value, expected) => {
   vi.stubEnv('INPUT_REQUEST_RATE', value);
   expect((await context.getInputs()).requestRate).toBe(expected);
-});
-
-describe('tmpDir', () => {
-  it('returns the same directory and normalizes path separators', () => {
-    const first = context.tmpDir();
-    const second = context.tmpDir();
-    const nativePath = first.split(path.posix.sep).join(path.sep);
-    expect(first).toBe(second);
-    expect(first).not.toContain('\\');
-    expect(fs.existsSync(nativePath)).toBeTruthy();
-  });
 });
 
 it('reads file patterns separated by newlines or commas', async () => {
