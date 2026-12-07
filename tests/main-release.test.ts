@@ -1,5 +1,7 @@
 import {expect, it, vi} from 'vitest';
 import {join} from 'node:path';
+import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
 import axios from 'axios';
 import * as github from '@actions/github';
 
@@ -22,7 +24,8 @@ it.each([
   };
   const paginate = vi.fn().mockResolvedValue(assets);
   const setOutput = vi.fn();
-  vi.doMock('@actions/core', async () => ({...(await vi.importActual('@actions/core')), setOutput}));
+  const addHeading = vi.fn();
+  vi.doMock('@actions/core', async () => ({...(await vi.importActual('@actions/core')), setOutput, summary: {addHeading}}));
   vi.doMock('@actions/github', () => ({...github, context: {...github.context, eventName, ref: 'refs/tags/123'}, getOctokit: () => ({rest: {repos}, paginate})}));
   vi.doMock('../src/ghrelease.js', async () => ({
     ...(await vi.importActual('../src/ghrelease.js')),
@@ -37,6 +40,8 @@ it.each([
   vi.spyOn(axios, 'create').mockReturnValue(client);
   try {
     vi.stubEnv('INPUT_RELEASE_ID', releaseId);
+    vi.stubEnv('INPUT_SUMMARY', 'false');
+    vi.stubEnv('GITHUB_STEP_SUMMARY', 'summary.md');
     vi.stubEnv('INPUT_FILES', '.txt$');
     vi.stubEnv('INPUT_GITHUB_TOKEN', 'test');
     vi.stubEnv('INPUT_VT_MONITOR', 'true');
@@ -45,6 +50,7 @@ it.each([
     const report = 'https://www.virustotal.com/monitor/analyses/item:second-analysis';
     await vi.waitFor(() => expect(setOutput).toHaveBeenCalledWith('analysis', hasSuccess ? `second.txt=${report}` : ''));
     expect(post).toHaveBeenCalledTimes(2);
+    expect(addHeading).not.toHaveBeenCalled();
     expect(repos.getRelease.mock.calls).toEqual(releaseId ? [[{...github.context.repo, release_id: 42}]] : []);
     expect(repos.getReleaseByTag.mock.calls).toEqual(releaseId ? [] : [[{...github.context.repo, tag: '123'}]]);
     expect(paginate).toHaveBeenCalledWith(repos.listReleaseAssets, {...github.context.repo, release_id: release.id});
@@ -85,5 +91,46 @@ it('fails without listing assets when the selected release is inaccessible', asy
     vi.doUnmock('@actions/github');
     vi.doUnmock('@actions/core');
     vi.unstubAllEnvs();
+  }
+});
+
+it('keeps successful release uploads in the job summary when a later upload fails', async () => {
+  vi.resetModules();
+  const dir = mkdtempSync(join(tmpdir(), 'vt-summary-'));
+  const summary = join(dir, 'summary');
+  const setFailed = vi.fn();
+  const updateReleaseBody = vi.fn();
+  vi.doMock('@actions/core', async () => ({...(await vi.importActual('@actions/core')), setFailed}));
+  vi.doMock('@actions/github', () => ({...github, context: {...github.context, eventName: 'release'}}));
+  vi.doMock('../src/ghrelease.js', () => ({
+    getRelease: async () => ({tag_name: 'v1'}),
+    getReleaseAssets: async () => [{name: 'first<&"\n.zip'}, {name: 'second.zip'}],
+    downloadReleaseAsset: async () => join(__dirname, 'fixtures/data/foo/bar.txt'),
+    updateReleaseBody
+  }));
+  const client = axios.create();
+  vi.spyOn(client, 'post')
+    .mockResolvedValueOnce({data: {data: {id: 'first'}}})
+    .mockRejectedValueOnce(new Error('upload failed'));
+  vi.spyOn(axios, 'create').mockReturnValue(client);
+  try {
+    writeFileSync(summary, '');
+    vi.stubEnv('GITHUB_STEP_SUMMARY', summary);
+    vi.stubEnv('INPUT_FILES', '\\.zip$');
+    vi.stubEnv('INPUT_GITHUB_TOKEN', 'test');
+    vi.stubEnv('INPUT_VT_MONITOR', 'true');
+    vi.stubEnv('INPUT_UPDATE_RELEASE_BODY', 'true');
+    await import('../src/main.js');
+    await vi.waitFor(() => expect(readFileSync(summary, 'utf8')).toContain('href="https://www.virustotal.com/monitor/analyses/item:first">first&lt;&amp;&quot; .zip</a>'));
+    expect(readFileSync(summary, 'utf8')).not.toContain('second.zip');
+    expect(updateReleaseBody).not.toHaveBeenCalled();
+    expect(setFailed).toHaveBeenCalledWith(expect.stringContaining('upload failed'));
+  } finally {
+    vi.doUnmock('@actions/github');
+    vi.doUnmock('@actions/core');
+    vi.doUnmock('../src/ghrelease.js');
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+    rmSync(dir, {recursive: true, force: true});
   }
 });

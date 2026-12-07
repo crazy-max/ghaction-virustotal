@@ -7,9 +7,12 @@ const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ghaction-virustotal-'));
 
 process.env = Object.assign({}, process.env, {
   TEMP: tmpDir,
+  INPUT_SUMMARY: 'true',
   RUNNER_TEMP: path.join(tmpDir, 'runner-temp'),
   RUNNER_TOOL_CACHE: path.join(tmpDir, 'runner-tool-cache')
 });
+
+delete process.env.GITHUB_STEP_SUMMARY;
 
 vi.mock('@actions/github', async () => {
   const actual = await vi.importActual<typeof import('@actions/github')>('@actions/github');

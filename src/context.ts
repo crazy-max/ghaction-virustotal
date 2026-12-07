@@ -13,6 +13,7 @@ export interface Inputs {
   releaseId?: number;
   vtMonitor: boolean;
   monitorPath: string;
+  summary: boolean;
   updateReleaseBody: boolean;
   githubToken: string;
   requestRate: number;
@@ -37,6 +38,7 @@ export async function getInputs(): Promise<Inputs> {
     releaseId,
     vtMonitor: core.getBooleanInput('vt_monitor'),
     monitorPath: core.getInput('monitor_path') || '/',
+    summary: core.getBooleanInput('summary'),
     updateReleaseBody: core.getBooleanInput('update_release_body'),
     githubToken: core.getInput('github_token'),
     requestRate: parseInt(core.getInput('request_rate') || '0')

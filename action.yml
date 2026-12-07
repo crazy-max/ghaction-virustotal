@@ -24,6 +24,10 @@ inputs:
     description: 'A path relative to current monitor user root folder to upload files'
     default: '/'
     required: false
+  summary:
+    description: 'Write VirusTotal report links to the workflow job summary'
+    default: 'true'
+    required: false
   update_release_body:
     description: 'If enabled, analysis link(s) will be appended to the release body'
     default: 'false'
