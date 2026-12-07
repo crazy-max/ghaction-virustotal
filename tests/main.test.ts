@@ -8,7 +8,27 @@ import * as core from '@actions/core';
 
 vi.mock('@actions/core', async () => ({...(await vi.importActual('@actions/core')), warning: vi.fn()}));
 
+it.runIf(process.platform === 'win32')('scans local files matched by a Windows backslash glob', async () => {
+  vi.resetModules();
+  const client = axios.create();
+  vi.spyOn(client, 'post').mockResolvedValue({data: {data: {id: 'windows-analysis'}}});
+  vi.spyOn(axios, 'create').mockReturnValue(client);
+  const setOutput = vi.spyOn(core, 'setOutput').mockImplementation(() => {});
+  try {
+    vi.stubEnv('INPUT_FILES', String.raw`tests\fixtures\data\foo\*.txt`);
+    vi.stubEnv('INPUT_GITHUB_TOKEN', 'test');
+    vi.stubEnv('INPUT_VT_MONITOR', 'false');
+    vi.stubEnv('INPUT_UPDATE_RELEASE_BODY', 'false');
+    await import('../src/main.js');
+    await vi.waitFor(() => expect(setOutput).toHaveBeenCalledWith('analysis', String.raw`tests\fixtures\data\foo\bar.txt=https://www.virustotal.com/gui/file-analysis/windows-analysis/detection`));
+  } finally {
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+  }
+});
+
 it('continues when a file is already being submitted and outputs the next analysis link', async () => {
+  vi.resetModules();
   const dir = mkdtempSync(join(tmpdir(), 'vt-output-'));
   const output = join(dir, 'output');
   const summary = join(dir, 'summary');

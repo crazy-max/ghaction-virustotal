@@ -60,7 +60,7 @@ async function writeJobSummary() {
 }
 
 async function runForLocalFiles(vt: VirusTotal, limiter: RateLimiter | undefined) {
-  const files = inputs.files.flatMap(pattern => globSync(pattern).filter(file => lstatSync(file).isFile()));
+  const files = inputs.files.flatMap(pattern => globSync(pattern, {windowsPathsNoEscape: process.platform === 'win32'}).filter(file => lstatSync(file).isFile()));
   if (files.length == 0) {
     core.warning(`No files were found. Please check the 'files' input.`);
     return;
