@@ -10,6 +10,7 @@ let _tmpDir: string;
 export interface Inputs {
   vtApiKey: string;
   files: string[];
+  releaseId?: number;
   vtMonitor: boolean;
   monitorPath: string;
   updateReleaseBody: boolean;
@@ -25,9 +26,15 @@ export function tmpDir(): string {
 }
 
 export async function getInputs(): Promise<Inputs> {
+  const rawId = core.getInput('release_id');
+  const releaseId = rawId ? Number(rawId) : undefined;
+  if (rawId && (!/^\d+$/.test(rawId) || !Number.isSafeInteger(releaseId) || releaseId < 1)) {
+    throw new Error("The 'release_id' input must be a positive integer");
+  }
   return {
     vtApiKey: core.getInput('vt_api_key'),
     files: await getInputList('files'),
+    releaseId,
     vtMonitor: core.getBooleanInput('vt_monitor'),
     monitorPath: core.getInput('monitor_path') || '/',
     updateReleaseBody: core.getBooleanInput('update_release_body'),

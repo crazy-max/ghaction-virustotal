@@ -1,8 +1,17 @@
-import {describe, expect, it} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 import * as fs from 'fs';
 import * as path from 'path';
 
 import * as context from '../src/context.js';
+
+it.each(['0', '-1', '123abc', '1.5', '9007199254740993'])('rejects invalid release_id %s', async value => {
+  vi.stubEnv('INPUT_RELEASE_ID', value);
+  try {
+    await expect(context.getInputs()).rejects.toThrow("'release_id' input must be a positive integer");
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
 
 describe('tmpDir', () => {
   it('returns the same directory and normalizes path separators', () => {

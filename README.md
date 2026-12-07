@@ -20,6 +20,7 @@ ___
   * [Scan local files](#scan-local-files)
   * [Scan through VirusTotal Monitor](#scan-through-virustotal-monitor)
   * [Scan assets of a published release](#scan-assets-of-a-published-release)
+  * [Create and scan a release in one job](#create-and-scan-a-release-in-one-job)
 * [Customizing](#customizing)
   * [inputs](#inputs)
   * [outputs](#outputs)
@@ -112,8 +113,7 @@ jobs:
   virustotal:
     runs-on: ubuntu-latest
     permissions:
-      # required to write GitHub Release body
-      contents: write
+      contents: write # required to write GitHub Release body
     steps:
       -
         name: VirusTotal Scan
@@ -129,6 +129,34 @@ And will look like this:
 
 ![VirusTotal GitHub Action update release body](.github/ghaction-virustotal-release-body.png)
 
+### Create and scan a release in one job
+
+To scan assets in the same job that creates a release, pass the release ID
+from the upload step to the scan step. For example, in a tag-push job with
+`contents: write`, add these steps after building `dist/app.zip`:
+
+```yaml
+- name: Create release and upload app.zip
+  id: release
+  uses: softprops/action-gh-release@v3
+  with:
+    files: dist/app.zip
+    fail_on_unmatched_files: true
+
+- name: Scan the uploaded release asset
+  uses: crazy-max/ghaction-virustotal@627e23664d960df90a922ecf79053222e7788616
+  with:
+    vt_api_key: ${{ secrets.VT_API_KEY }}
+    release_id: ${{ steps.release.outputs.id }}
+    files: |
+      ^app\.zip$
+    update_release_body: true
+```
+
+An explicit ID selects a release in the current repository on any event and
+takes precedence over the event's release tag. An empty input uses the workflow
+event to select the scan mode.
+
 ## Customizing
 
 ### inputs
@@ -139,6 +167,7 @@ Following inputs can be used as `step.with` keys
 |----------------------------|--------|---------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `vt_api_key`               | String |         | [VirusTotal API key](https://docs.virustotal.com/reference/authentication) to upload assets (**required**)                                                                                                |
 | `files`                    | String |         | Filesystem globs for local files or regular expressions for release asset. See [File patterns](#file-patterns) (**required**)                                                                             |
+| `release_id`               | Number |         | Numeric ID of the release to scan in the current repository                                                                                                                                               |
 | `vt_monitor`               | Bool   | `false` | If enabled, files will be uploaded to [VirusTotal Monitor](https://docs.virustotal.com/reference/software-publishers) endpoint                                                                            |
 | `monitor_path`**¹**        | String | `/`     | A path relative to current monitor user root folder to upload files                                                                                                                                       |
 | `update_release_body`**²** | Bool   | `false` | If enabled, analysis link(s) will be appended to the release body                                                                                                                                         |
@@ -147,8 +176,8 @@ Following inputs can be used as `step.with` keys
 
 > [!NOTE]
 > * **¹** Only available if `vt_monitor` is enabled.
-> * **²** Only available if [release event is triggered](#scan-assets-of-a-published-release) in your workflow.
-> * **³** Required if [release event is triggered](#scan-assets-of-a-published-release) in your workflow.
+> * **²** Requires a release event or `release_id`, and `contents: write`.
+> * **³** Grant `contents: read` to scan published release assets.
 
 ### outputs
 
@@ -162,11 +191,11 @@ The following outputs are available
 
 ### File patterns
 
-On a `release` event, each pattern in `files` is a JavaScript regular expression
+On a `release` event or with `release_id`, each pattern is a regular expression
 matched against the asset name. For example, `\.exe$` matches `app.exe` and
 excludes `app.exe.zip`.
 
-On other events, such as `push` and `pull_request`, use filesystem globs.
+For local files, use filesystem globs.
 `*.html` matches HTML files in the workspace root. Use `**/*.html` to include
 subdirectories and add `**/*.ps1` on a second line to include PowerShell files.
 

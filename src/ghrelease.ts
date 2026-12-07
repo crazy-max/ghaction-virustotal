@@ -20,17 +20,14 @@ export interface ReleaseAsset {
   size: number;
 }
 
-export const getRelease = async (octokit: ReturnType<typeof github.getOctokit>, tag: string): Promise<Release> => {
-  return (
-    await octokit.rest.repos
-      .getReleaseByTag({
-        ...github.context.repo,
-        tag
-      })
-      .catch(error => {
-        throw new Error(`Cannot get release ${tag}: ${error}`);
-      })
-  ).data as Release;
+export const getRelease = async (octokit: ReturnType<typeof github.getOctokit>, idOrTag: number | string): Promise<Release> => {
+  const repo = github.context.repo;
+  try {
+    const response = typeof idOrTag === 'number' ? await octokit.rest.repos.getRelease({...repo, release_id: idOrTag}) : await octokit.rest.repos.getReleaseByTag({...repo, tag: idOrTag});
+    return response.data as Release;
+  } catch (error) {
+    throw new Error(`Cannot get release ${idOrTag}: ${error}`, {cause: error});
+  }
 };
 
 export const getReleaseAssets = async (octokit: ReturnType<typeof github.getOctokit>, release: Release, patterns: Array<string>): Promise<Array<ReleaseAsset>> => {

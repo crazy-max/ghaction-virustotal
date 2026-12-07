@@ -13,6 +13,9 @@ inputs:
   files:
     description: 'Filesystem globs for local files or regular expressions for release asset'
     required: true
+  release_id:
+    description: 'Numeric ID of the release in the current repository whose assets will be scanned'
+    required: false
   vt_monitor:
     description: 'If enabled, files will be uploaded to VirusTotal Monitor endpoint'
     default: 'false'
