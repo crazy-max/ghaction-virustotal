@@ -208,6 +208,8 @@ excludes `app.exe.zip`.
 For local files, use filesystem globs.
 `*.html` matches HTML files in the workspace root. Use `**/*.html` to include
 subdirectories and add `**/*.ps1` on a second line to include PowerShell files.
+On Windows, both `/` and `\` are path separators. To match a literal opening
+bracket in a filename, use `[[]`.
 
 List one pattern per line. Commas also separate patterns in both modes.
 
