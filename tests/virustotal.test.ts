@@ -1,8 +1,9 @@
-import {describe, expect, it} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 import {randomBytes, randomUUID} from 'crypto';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import axios from 'axios';
 
 import {mimeOrDefault, asset, VirusTotal} from '../src/virustotal.js';
 
@@ -49,6 +50,27 @@ describe('virustotal', () => {
     },
     30000
   );
+
+  it.each([7, 32 * 1024 * 1024])('selects the Monitor upload endpoint for a %i byte file', async size => {
+    const uploadFile = createUniqueAssetFile();
+    const uploadUrl = 'https://upload.example.com/one-time';
+    const client = axios.create();
+    const get = vi.spyOn(client, 'get').mockResolvedValue({data: {data: uploadUrl}});
+    const post = vi.spyOn(client, 'post').mockResolvedValue({data: {data: {id: 'item-id'}}});
+    const create = vi.spyOn(axios, 'create').mockReturnValue(client);
+    try {
+      fs.truncateSync(uploadFile, size);
+      const upload = await new VirusTotal('test').monitorItems(uploadFile, '/releases');
+      expect(get.mock.calls).toEqual(size === 7 ? [] : [['/monitor/items/upload_url']]);
+      expect(post.mock.calls[0][0]).toBe(size === 7 ? '/monitor/items' : uploadUrl);
+      const body = post.mock.calls[0][1] as Buffer;
+      expect(body.includes(`name="path"\r\n\r\n/releases/${path.basename(uploadFile)}\r\n`)).toBe(true);
+      expect(upload.url).toBe('https://www.virustotal.com/monitor/analyses/item:item-id');
+    } finally {
+      create.mockRestore();
+      fs.rmSync(path.dirname(uploadFile), {recursive: true, force: true});
+    }
+  });
 
   it.skipIf(!process.env.VT_MONITOR_API_KEY)(
     'uploads asset on VirusTotal Monitor',
