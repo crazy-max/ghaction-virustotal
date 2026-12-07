@@ -37,7 +37,7 @@ inputs:
     default: ${{ github.token }}
     required: false
   request_rate:
-    description: 'API request-rate in requests/minute'
+    description: 'Maximum VirusTotal API requests per minute as a non-negative integer. Set to 0 to disable rate limiting.'
     default: '0'
     required: true
 

@@ -31,6 +31,11 @@ export async function getInputs(): Promise<Inputs> {
   if (rawId && (!/^\d+$/.test(rawId) || !Number.isSafeInteger(releaseId) || releaseId < 1)) {
     throw new Error("The 'release_id' input must be a positive integer");
   }
+  const rawRate = core.getInput('request_rate') || '0';
+  const requestRate = Number(rawRate);
+  if (!/^\d+$/.test(rawRate) || !Number.isSafeInteger(requestRate)) {
+    throw new Error("The 'request_rate' input must be a non-negative integer");
+  }
   return {
     vtApiKey: core.getInput('vt_api_key'),
     files: core.getMultilineInput('files').flatMap(line =>
@@ -45,6 +50,6 @@ export async function getInputs(): Promise<Inputs> {
     summary: core.getBooleanInput('summary'),
     updateReleaseBody: core.getBooleanInput('update_release_body'),
     githubToken: core.getInput('github_token'),
-    requestRate: parseInt(core.getInput('request_rate') || '0')
+    requestRate
   };
 }

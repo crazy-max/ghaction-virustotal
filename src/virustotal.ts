@@ -5,6 +5,7 @@ import {basename, posix} from 'path';
 import * as core from '@actions/core';
 import axios, {AxiosInstance} from 'axios';
 import FormData from 'form-data';
+import {RateLimiter} from 'limiter';
 import mime from 'mime';
 
 interface UploadData {
@@ -23,7 +24,7 @@ export interface Asset {
 export class VirusTotal {
   private instance: AxiosInstance;
 
-  constructor(apiKey: string | undefined) {
+  constructor(apiKey: string | undefined, requestRate = 0) {
     this.instance = axios.create({
       baseURL: 'https://www.virustotal.com/api/v3',
       headers: {
@@ -32,6 +33,14 @@ export class VirusTotal {
       maxContentLength: Infinity,
       maxBodyLength: Infinity
     });
+    if (requestRate > 0) {
+      const limiter = new RateLimiter({tokensPerInterval: requestRate, interval: 'minute'});
+      this.instance.interceptors.request.use(async config => {
+        const remaining = await limiter.removeTokens(1);
+        core.debug(`Limiter: remaining requests: ${remaining}`);
+        return config;
+      });
+    }
   }
 
   public async files(filename: string): Promise<UploadData> {
