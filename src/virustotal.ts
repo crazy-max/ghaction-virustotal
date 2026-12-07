@@ -1,9 +1,10 @@
-import axios, {AxiosInstance} from 'axios';
-import FormData from 'form-data';
 import {lstatSync, readFileSync} from 'fs';
-import mime from 'mime';
 import {basename, posix} from 'path';
+
 import * as core from '@actions/core';
+import axios, {AxiosInstance, AxiosResponse} from 'axios';
+import FormData from 'form-data';
+import mime from 'mime';
 
 interface UploadData {
   id: string;
@@ -32,7 +33,7 @@ export class VirusTotal {
     });
   }
 
-  public async files(filename: string): Promise<UploadData> {
+  public async files(filename: string): Promise<UploadData | undefined> {
     const {name, mime, size, file} = asset(filename);
     const fd = new FormData();
     fd.append('file', file, {
@@ -41,21 +42,21 @@ export class VirusTotal {
       knownLength: size
     });
 
-    return this.instance
-      .post(await this.uploadUrl('/files', size), fd.getBuffer(), {
-        headers: fd.getHeaders()
-      })
-      .then(upload => {
-        const data = upload.data.data as UploadData;
-        data.url = `https://www.virustotal.com/gui/file-analysis/${data.id}/detection`;
-        return data;
-      })
-      .catch(error => {
-        throw new Error(`Cannot send ${name} to VirusTotal: ${error}`);
-      });
+    const url = await this.uploadUrl('/files', size);
+    try {
+      const upload = await this.postFile(url, fd, name);
+      if (!upload) {
+        return;
+      }
+      const data = upload.data.data;
+      data.url = `https://www.virustotal.com/gui/file-analysis/${data.id}/detection`;
+      return data;
+    } catch (error) {
+      throw new Error(`Cannot send ${name} to VirusTotal: ${error}`, {cause: error});
+    }
   }
 
-  public async monitorItems(filename: string, path?: string): Promise<UploadData> {
+  public async monitorItems(filename: string, path?: string): Promise<UploadData | undefined> {
     const {name, mime, size, file} = asset(filename);
     const fd = new FormData();
     fd.append('file', file, {
@@ -69,14 +70,27 @@ export class VirusTotal {
     fd.append('path', itemPath);
 
     try {
-      const upload = await this.instance.post(await this.uploadUrl('/monitor/items', size), fd.getBuffer(), {
-        headers: fd.getHeaders()
-      });
-      const data = upload.data.data as UploadData;
+      const upload = await this.postFile(await this.uploadUrl('/monitor/items', size), fd, itemPath);
+      if (!upload) {
+        return;
+      }
+      const data = upload.data.data;
       data.url = `https://www.virustotal.com/monitor/analyses/item:${data.id}`;
       return data;
     } catch (error) {
       throw new Error(`Cannot send ${name} to VirusTotal Monitor at ${itemPath}: ${error}`, {cause: error});
+    }
+  }
+
+  private async postFile(url: string, form: FormData, name: string): Promise<AxiosResponse<{data: UploadData}> | undefined> {
+    try {
+      return await this.instance.post(url, form.getBuffer(), {headers: form.getHeaders()});
+    } catch (error) {
+      if (axios.isAxiosError(error) && error.response?.status === 409 && error.response.data?.error?.code === 'AlreadyExistsError') {
+        core.warning(`Skipping ${name}: VirusTotal reports that the resource already exists.`);
+        return;
+      }
+      throw error;
     }
   }
 

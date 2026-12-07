@@ -23,6 +23,8 @@ ___
 * [Customizing](#customizing)
   * [inputs](#inputs)
   * [outputs](#outputs)
+* [Notes](#notes)
+  * [Duplicate uploads](#duplicate-uploads)
 * [Contributing](#contributing)
 * [License](#license)
 
@@ -154,6 +156,14 @@ The following outputs are available
 | Name          | Type    | Description                                                                |
 |---------------|---------|----------------------------------------------------------------------------|
 | `analysis`    | String  | Analysis results formatted as `<filename>=<analysisURL>` (comma separated) |
+
+## Notes
+
+### Duplicate uploads
+
+If VirusTotal returns `409 AlreadyExistsError` for an upload, the action warns
+and continues with the next file. Only successful uploads appear in `analysis`
+and in the release body. If every upload is skipped, `analysis` is empty.
 
 ## Contributing
 

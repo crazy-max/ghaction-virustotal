@@ -51,6 +51,21 @@ describe('virustotal', () => {
     30000
   );
 
+  it.each([
+    [409, 'UnexpectedConflict'],
+    [429, 'TooManyRequestsError']
+  ])('propagates upload error %i %s', async (status, code) => {
+    const client = axios.create();
+    const error = {isAxiosError: true, response: {status, data: {error: {code}}}};
+    vi.spyOn(client, 'post').mockRejectedValue(error);
+    const create = vi.spyOn(axios, 'create').mockReturnValue(client);
+    try {
+      await expect(new VirusTotal('test').files(path.join(fixturesDir, 'data/foo/bar.txt'))).rejects.toMatchObject({cause: error});
+    } finally {
+      create.mockRestore();
+    }
+  });
+
   it.each([7, 32 * 1024 * 1024])('selects the Monitor upload endpoint for a %i byte file', async size => {
     const uploadFile = createUniqueAssetFile();
     const uploadUrl = 'https://upload.example.com/one-time';
