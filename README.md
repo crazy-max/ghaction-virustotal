@@ -24,6 +24,7 @@ ___
   * [inputs](#inputs)
   * [outputs](#outputs)
 * [Notes](#notes)
+  * [File patterns](#file-patterns)
   * [Duplicate uploads](#duplicate-uploads)
 * [Contributing](#contributing)
 * [License](#license)
@@ -90,7 +91,7 @@ jobs:
         with:
           vt_api_key: ${{ secrets.VT_API_KEY }}
           files: |
-            .exe$
+            \.exe$
 ```
 
 If you set `update_release_body: true` input, analysis link(s) will be appended
@@ -121,7 +122,7 @@ jobs:
           vt_api_key: ${{ secrets.VT_API_KEY }}
           update_release_body: true
           files: |
-            .exe$
+            \.exe$
 ```
 
 And will look like this:
@@ -137,7 +138,7 @@ Following inputs can be used as `step.with` keys
 | Name                       | Type   | Default | Description                                                                                                                                                                                               |
 |----------------------------|--------|---------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `vt_api_key`               | String |         | [VirusTotal API key](https://docs.virustotal.com/reference/authentication) to upload assets (**required**)                                                                                                |
-| `files`                    | String |         | Newline-delimited list of path globs/patterns for asset files to upload for analysis (**required**)                                                                                                       |
+| `files`                    | String |         | Filesystem globs for local files or regular expressions for release asset. See [File patterns](#file-patterns) (**required**)                                                                             |
 | `vt_monitor`               | Bool   | `false` | If enabled, files will be uploaded to [VirusTotal Monitor](https://docs.virustotal.com/reference/software-publishers) endpoint                                                                            |
 | `monitor_path`**¹**        | String | `/`     | A path relative to current monitor user root folder to upload files                                                                                                                                       |
 | `update_release_body`**²** | Bool   | `false` | If enabled, analysis link(s) will be appended to the release body                                                                                                                                         |
@@ -158,6 +159,18 @@ The following outputs are available
 | `analysis`    | String  | Analysis results formatted as `<filename>=<analysisURL>` (comma separated) |
 
 ## Notes
+
+### File patterns
+
+On a `release` event, each pattern in `files` is a JavaScript regular expression
+matched against the asset name. For example, `\.exe$` matches `app.exe` and
+excludes `app.exe.zip`.
+
+On other events, such as `push` and `pull_request`, use filesystem globs.
+`*.html` matches HTML files in the workspace root. Use `**/*.html` to include
+subdirectories and add `**/*.ps1` on a second line to include PowerShell files.
+
+List one pattern per line. Commas also separate patterns in both modes.
 
 ### Duplicate uploads
 
