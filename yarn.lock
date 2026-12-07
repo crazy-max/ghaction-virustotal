@@ -2435,7 +2435,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"form-data@npm:*, form-data@npm:^4.0.5, form-data@npm:^4.0.6":
+"form-data@npm:*, form-data@npm:^4.0.6":
   version: 4.0.6
   resolution: "form-data@npm:4.0.6"
   dependencies:
@@ -4650,7 +4650,7 @@ __metadata:
     eslint: "npm:^10.16.0"
     eslint-config-prettier: "npm:^10.1.9"
     eslint-plugin-prettier: "npm:^5.5.7"
-    form-data: "npm:^4.0.5"
+    form-data: "npm:^4.0.6"
     generate-license-file: "npm:^4.2.5"
     glob: "npm:^15.0.0"
     globals: "npm:^17.15.0"
