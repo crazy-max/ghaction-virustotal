@@ -1,5 +1,7 @@
+import {lstatSync} from 'fs';
 import * as path from 'path';
 
+import {globSync} from 'glob';
 import {RateLimiter} from 'limiter';
 import * as core from '@actions/core';
 import * as github from '@actions/github';
@@ -58,14 +60,14 @@ async function writeJobSummary() {
 }
 
 async function runForLocalFiles(vt: VirusTotal, limiter: RateLimiter | undefined) {
-  const files: string[] = context.resolvePaths(inputs.files);
+  const files = inputs.files.flatMap(pattern => globSync(pattern).filter(file => lstatSync(file).isFile()));
   if (files.length == 0) {
     core.warning(`No files were found. Please check the 'files' input.`);
     return;
   }
 
   await core.group(`${files.length} file(s) will be sent to VirusTotal for analysis`, async () => {
-    await context.asyncForEach(files, async filepath => {
+    for (const filepath of files) {
       if (limiter !== undefined) {
         const remainingRequests = await limiter.removeTokens(1);
         core.debug(`limiter: remaining requests: ${remainingRequests}`);
@@ -75,7 +77,7 @@ async function runForLocalFiles(vt: VirusTotal, limiter: RateLimiter | undefined
         uploads.push({name: filepath, url: upload.url});
         core.info(`VirusTotal report for ${filepath}: ${upload.url}`);
       }
-    });
+    }
   });
 }
 
@@ -92,7 +94,7 @@ async function runForRelease(release: ghrelease.Release, vt: VirusTotal, limiter
     const dlretrycb = (msg: string): void => {
       core.debug(msg);
     };
-    await context.asyncForEach(assets, async asset => {
+    for (const asset of assets) {
       core.info(`Downloading release asset ${asset.name}...`);
       if (limiter !== undefined) {
         const remainingRequests = await limiter.removeTokens(1);
@@ -104,7 +106,7 @@ async function runForRelease(release: ghrelease.Release, vt: VirusTotal, limiter
         uploads.push({name: asset.name, url: upload.url});
         core.info(`VirusTotal report for ${asset.name}: ${upload.url}`);
       }
-    });
+    }
   });
   if (inputs.updateReleaseBody && uploads.length > 0) {
     const links = uploads.map(({name, url}) => `  * [\`${name}\`](${url})`);

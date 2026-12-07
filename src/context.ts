@@ -3,7 +3,6 @@ import * as os from 'os';
 import * as path from 'path';
 
 import * as core from '@actions/core';
-import * as glob from 'glob';
 
 let _tmpDir: string;
 
@@ -34,7 +33,12 @@ export async function getInputs(): Promise<Inputs> {
   }
   return {
     vtApiKey: core.getInput('vt_api_key'),
-    files: await getInputList('files'),
+    files: core.getMultilineInput('files').flatMap(line =>
+      line
+        .split(',')
+        .map(pattern => pattern.trim())
+        .filter(Boolean)
+    ),
     releaseId,
     vtMonitor: core.getBooleanInput('vt_monitor'),
     monitorPath: core.getInput('monitor_path') || '/',
@@ -44,30 +48,3 @@ export async function getInputs(): Promise<Inputs> {
     requestRate: parseInt(core.getInput('request_rate') || '0')
   };
 }
-
-export async function getInputList(name: string): Promise<string[]> {
-  const items = core.getInput(name);
-  if (items == '') {
-    return [];
-  }
-  return items.split(/\r?\n/).reduce<string[]>(
-    (acc, line) =>
-      acc
-        .concat(line.split(','))
-        .filter(pat => pat)
-        .map(pat => pat.trim()),
-    []
-  );
-}
-
-export const asyncForEach = async (array, callback) => {
-  for (let index = 0; index < array.length; index++) {
-    await callback(array[index], index, array);
-  }
-};
-
-export const resolvePaths = (patterns: string[]): string[] => {
-  return patterns.reduce((acc: string[], pattern: string): string[] => {
-    return acc.concat(glob.sync(pattern).filter(path => fs.lstatSync(path).isFile()));
-  }, []);
-};

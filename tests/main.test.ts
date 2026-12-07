@@ -25,7 +25,7 @@ it('continues when a file is already being submitted and outputs the next analys
     writeFileSync(join(dir, filename), 'scan me');
     vi.stubEnv('GITHUB_STEP_SUMMARY', summary);
     vi.stubEnv('GITHUB_OUTPUT', output);
-    vi.stubEnv('INPUT_FILES', `src/context.ts,${join(dir, filename).replaceAll('\\', '/')}`);
+    vi.stubEnv('INPUT_FILES', `tests/fixtures/data/**/*,${join(dir, filename).replaceAll('\\', '/')}`);
     vi.stubEnv('INPUT_GITHUB_TOKEN', 'test');
     vi.stubEnv('INPUT_VT_MONITOR', 'false');
     vi.stubEnv('INPUT_UPDATE_RELEASE_BODY', 'false');
@@ -35,12 +35,12 @@ it('continues when a file is already being submitted and outputs the next analys
     const report = readFileSync(summary, 'utf8');
     expect(report).toContain('<h2>🛡 <a href="https://github.com/crazy-max/ghaction-virustotal">VirusTotal GitHub Action</a> analysis</h2>');
     expect(report).toContain('build &amp; release.zip</a>');
-    const hash = createHash('sha256').update(readFileSync('src/context.ts')).digest('hex');
+    const hash = createHash('sha256').update(readFileSync('tests/fixtures/data/foo/bar.txt')).digest('hex');
     const existing = `https://www.virustotal.com/gui/file/${hash}/detection`;
-    expect(core.warning).toHaveBeenCalledWith(`Skipping upload of context.ts: HTTP 409: AlreadySubmittedError: Already being submitted for scanning. File report: ${existing}`);
+    expect(core.warning).toHaveBeenCalledWith(`Skipping upload of bar.txt: HTTP 409: AlreadySubmittedError: Already being submitted for scanning. File report: ${existing}`);
     expect(report).toContain(`href="${existing}"`);
     expect(readFileSync(output, 'utf8')).toContain(`${filename}=${url}`);
-    expect(readFileSync(output, 'utf8')).toContain(`context.ts=${existing}`);
+    expect(readFileSync(output, 'utf8')).toContain(`bar.txt=${existing}`);
     expect(post).toHaveBeenCalledTimes(2);
   } finally {
     vi.restoreAllMocks();
