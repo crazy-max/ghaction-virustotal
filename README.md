@@ -187,16 +187,15 @@ The following outputs are available
 
 | Name          | Type    | Description                                                                |
 |---------------|---------|----------------------------------------------------------------------------|
-| `analysis`    | String  | Analysis results formatted as `<filename>=<analysisURL>` (comma separated) |
+| `analysis`    | String  | Comma-separated VirusTotal report links in `<filename>=<reportURL>` format |
 
 ## Notes
 
 ### Job summary
 
 Open the workflow run's **Summary** page for links to the VirusTotal reports.
-Each successful upload contributes one link, labeled with the local file path
-or release asset name. Skipped files are omitted. If a later upload fails, the
-summary still includes the links from earlier uploads.
+Each link is labeled with the local file path or release asset name. If a later
+upload fails, the summary still includes the report links collected so far.
 
 Set `summary: false` in the step's `with` block to skip the job summary.
 
@@ -214,9 +213,12 @@ List one pattern per line. Commas also separate patterns in both modes.
 
 ### Duplicate uploads
 
-If VirusTotal returns `409 AlreadyExistsError` for an upload, the action warns
-and continues with the next file. Only successful uploads appear in `analysis`
-and in the release body. If every upload is skipped, `analysis` is empty.
+If VirusTotal returns HTTP 409 with `AlreadyExistsError` or
+`AlreadySubmittedError`, the action warns and continues with the next file.
+For regular uploads, the warning, `analysis` output, job summary, and optional
+release notes link to the latest file report using the file's SHA-256. This
+can show an earlier analysis or be unavailable while the first scan is pending.
+Monitor skips the duplicate without adding a report link.
 
 ## Contributing
 

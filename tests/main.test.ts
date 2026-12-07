@@ -1,10 +1,14 @@
 import {expect, it, vi} from 'vitest';
+import {createHash} from 'node:crypto';
 import {readFileSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import axios from 'axios';
+import * as core from '@actions/core';
 
-it('continues after an existing file and outputs the next analysis link', async () => {
+vi.mock('@actions/core', async () => ({...(await vi.importActual('@actions/core')), warning: vi.fn()}));
+
+it('continues when a file is already being submitted and outputs the next analysis link', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'vt-output-'));
   const output = join(dir, 'output');
   const summary = join(dir, 'summary');
@@ -12,7 +16,7 @@ it('continues after an existing file and outputs the next analysis link', async 
   const client = axios.create();
   const post = vi
     .spyOn(client, 'post')
-    .mockRejectedValueOnce({isAxiosError: true, response: {status: 409, data: {error: {code: 'AlreadyExistsError'}}}})
+    .mockRejectedValueOnce({isAxiosError: true, response: {status: 409, data: {error: {code: 'AlreadySubmittedError', message: 'Already being submitted for scanning'}}}})
     .mockResolvedValueOnce({data: {data: {id: 'second-analysis'}}});
   vi.spyOn(axios, 'create').mockReturnValue(client);
   try {
@@ -31,9 +35,12 @@ it('continues after an existing file and outputs the next analysis link', async 
     const report = readFileSync(summary, 'utf8');
     expect(report).toContain('<h2>🛡 <a href="https://github.com/crazy-max/ghaction-virustotal">VirusTotal GitHub Action</a> analysis</h2>');
     expect(report).toContain('build &amp; release.zip</a>');
-    expect(report).not.toContain('context.ts');
+    const hash = createHash('sha256').update(readFileSync('src/context.ts')).digest('hex');
+    const existing = `https://www.virustotal.com/gui/file/${hash}/detection`;
+    expect(core.warning).toHaveBeenCalledWith(`Skipping upload of context.ts: HTTP 409: AlreadySubmittedError: Already being submitted for scanning. File report: ${existing}`);
+    expect(report).toContain(`href="${existing}"`);
     expect(readFileSync(output, 'utf8')).toContain(`${filename}=${url}`);
-    expect(readFileSync(output, 'utf8')).not.toContain('context.ts');
+    expect(readFileSync(output, 'utf8')).toContain(`context.ts=${existing}`);
     expect(post).toHaveBeenCalledTimes(2);
   } finally {
     vi.restoreAllMocks();

@@ -43,7 +43,7 @@ inputs:
 
 outputs:
   analysis:
-    description: 'Analysis results formatted as asset=analysisURL (comma separated)'
+    description: 'VirusTotal report links formatted as asset=reportURL (comma separated)'
 
 runs:
   using: 'node24'
