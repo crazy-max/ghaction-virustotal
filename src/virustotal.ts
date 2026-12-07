@@ -42,17 +42,9 @@ export class VirusTotal {
     });
 
     return this.instance
-      .post(
-        size < 32 * 1024 * 1024
-          ? '/files'
-          : await this.instance.get('/files/upload_url').then(res => {
-              return res.data.data;
-            }),
-        fd.getBuffer(),
-        {
-          headers: fd.getHeaders()
-        }
-      )
+      .post(await this.uploadUrl('/files', size), fd.getBuffer(), {
+        headers: fd.getHeaders()
+      })
       .then(upload => {
         const data = upload.data.data as UploadData;
         data.url = `https://www.virustotal.com/gui/file-analysis/${data.id}/detection`;
@@ -77,7 +69,7 @@ export class VirusTotal {
     fd.append('path', itemPath);
 
     try {
-      const upload = await this.instance.post('/monitor/items', fd.getBuffer(), {
+      const upload = await this.instance.post(await this.uploadUrl('/monitor/items', size), fd.getBuffer(), {
         headers: fd.getHeaders()
       });
       const data = upload.data.data as UploadData;
@@ -86,6 +78,17 @@ export class VirusTotal {
     } catch (error) {
       throw new Error(`Cannot send ${name} to VirusTotal Monitor at ${itemPath}: ${error}`, {cause: error});
     }
+  }
+
+  private async uploadUrl(endpoint: string, size: number): Promise<string> {
+    // Both endpoints require a dedicated upload URL for files of 32 MiB or more.
+    // https://docs.virustotal.com/reference/files-upload-url
+    // https://docs.virustotal.com/reference/monitor-items-upload-url
+    if (size < 32 * 1024 * 1024) {
+      return endpoint;
+    }
+    const response = await this.instance.get(`${endpoint}/upload_url`);
+    return response.data.data;
   }
 }
 
