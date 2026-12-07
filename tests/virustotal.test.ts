@@ -52,15 +52,20 @@ describe('virustotal', () => {
   );
 
   it.each([
-    [409, 'UnexpectedConflict'],
-    [429, 'TooManyRequestsError']
-  ])('propagates upload error %i %s', async (status, code) => {
+    [409, {error: {code: 'UnexpectedConflict', message: 'Conflict detail'}}, 'UnexpectedConflict: Conflict detail'],
+    [429, {error: {code: 'TooManyRequestsError'}}, 'TooManyRequestsError'],
+    [409, {error: {message: 'Conflict detail'}}, 'Conflict detail'],
+    [409, '<html>upstream error</html>', 'VirusTotal returned no error code or message']
+  ])('reports HTTP %i with response %j', async (status, data, reason) => {
     const client = axios.create();
-    const error = {isAxiosError: true, response: {status, data: {error: {code}}}};
+    const error = {isAxiosError: true, config: {headers: {'x-apikey': 'private-test-key'}, data: 'private-test-payload'}, response: {status, data}};
     vi.spyOn(client, 'post').mockRejectedValue(error);
     const create = vi.spyOn(axios, 'create').mockReturnValue(client);
     try {
-      await expect(new VirusTotal('test').files(path.join(fixturesDir, 'data/foo/bar.txt'))).rejects.toMatchObject({cause: error});
+      const vt = new VirusTotal('test');
+      const file = path.join(fixturesDir, 'data/foo/bar.txt');
+      await expect(vt.files(file)).rejects.toMatchObject({message: `Cannot send bar.txt to VirusTotal: HTTP ${status}: ${reason}`, cause: error});
+      await expect(vt.monitorItems(file, '/test')).rejects.toMatchObject({message: `Cannot send bar.txt to VirusTotal Monitor at /test/bar.txt: HTTP ${status}: ${reason}`, cause: error});
     } finally {
       create.mockRestore();
     }

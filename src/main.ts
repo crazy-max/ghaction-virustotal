@@ -73,7 +73,6 @@ async function runForRelease(release: ghrelease.Release, vt: VirusTotal, limiter
   }
 
   const links: string[] = [];
-  core.info(`${assets.length} asset(s) will be sent to VirusTotal for analysis.`);
   await core.group(`${assets.length} asset(s) will be sent to VirusTotal for analysis.`, async () => {
     const dlretrycb = (msg: string): void => {
       core.debug(msg);
