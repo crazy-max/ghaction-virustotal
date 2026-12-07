@@ -11,7 +11,7 @@ inputs:
     description: 'The GitHub token used to create an authenticated client for GitHub API'
     required: true
   files:
-    description: 'Newline-delimited list of path globs for asset files to upload for analysis'
+    description: 'Filesystem globs for local files or regular expressions for release asset'
     required: true
   vt_monitor:
     description: 'If enabled, files will be uploaded to VirusTotal Monitor endpoint'
