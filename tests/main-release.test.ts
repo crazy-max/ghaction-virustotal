@@ -17,8 +17,13 @@ it.each([
   vi.resetModules();
   const release = {id: releaseId ? 42 : 7, body: null, tag_name: '123'} as ghrelease.Release;
   const assets = ['first.txt', 'second.txt'].map((name, id) => ({name, id, size: 7}));
+  const editedNotes = monitor ? 'Notes edited while scanning.' : null;
+  const getRelease = vi.fn().mockResolvedValue({data: {...release, body: editedNotes}});
+  if (releaseId) {
+    getRelease.mockResolvedValueOnce({data: release});
+  }
   const repos = {
-    getRelease: vi.fn().mockResolvedValue({data: release}),
+    getRelease,
     getReleaseByTag: vi.fn().mockResolvedValue({data: release}),
     listReleaseAssets: vi.fn(),
     updateRelease: vi.fn().mockResolvedValue({data: release})
@@ -57,12 +62,17 @@ it.each([
     await vi.waitFor(() => expect(setOutput).toHaveBeenCalledWith('analysis', reports.map(([name, url]) => `${name}=${url}`).join(',')));
     expect(post).toHaveBeenCalledTimes(2);
     expect(addHeading).not.toHaveBeenCalled();
-    expect(repos.getRelease.mock.calls).toEqual(releaseId ? [[{...github.context.repo, release_id: 42}]] : []);
+    const readsById = Number(Boolean(releaseId)) + Number(reports.length > 0);
+    expect(getRelease.mock.calls).toEqual(Array(readsById).fill([{...github.context.repo, release_id: release.id}]));
     expect(repos.getReleaseByTag.mock.calls).toEqual(releaseId ? [] : [[{...github.context.repo, tag: '123'}]]);
     expect(paginate).toHaveBeenCalledWith(repos.listReleaseAssets, {...github.context.repo, release_id: release.id});
-    expect(repos.updateRelease.mock.calls).toEqual(reports.length ? [[{...github.context.repo, release_id: release.id, body: release.body}]] : []);
-    const heading = '\n\n🛡 [VirusTotal GitHub Action](https://github.com/crazy-max/ghaction-virustotal) analysis:';
-    expect(release.body).toBe(reports.length ? heading + reports.map(([name, url]) => `\n  * [\`${name}\`](${url})`).join('') : null);
+    const refreshes = getRelease.mock.invocationCallOrder.filter(order => order > post.mock.invocationCallOrder.at(-1));
+    expect(refreshes).toHaveLength(reports.length ? 1 : 0);
+    const marker = `ghaction-virustotal:${monitor ? 'monitor' : 'files'}`;
+    const heading = '🛡 [VirusTotal GitHub Action](https://github.com/crazy-max/ghaction-virustotal) analysis:';
+    const links = reports.map(([name, url]) => `  * [\`${name}\`](${url})`);
+    const body = [...(editedNotes ? [editedNotes, ''] : []), `<!-- ${marker}:start -->`, heading, ...links, `<!-- ${marker}:end -->`].join('\n');
+    expect(repos.updateRelease.mock.calls).toEqual(reports.length ? [[{...github.context.repo, release_id: release.id, body}]] : []);
   } finally {
     vi.doUnmock('@actions/github');
     vi.doUnmock('@actions/core');
@@ -70,6 +80,36 @@ it.each([
     vi.restoreAllMocks();
     vi.unstubAllEnvs();
   }
+});
+
+it('replaces only the selected scan section and skips an identical rerun', async () => {
+  const octokit = github.getOctokit('test');
+  const start = '<!-- ghaction-virustotal:files:start -->';
+  const end = '<!-- ghaction-virustotal:files:end -->';
+  const prefix = 'Release notes\r\n\r\n<!-- ghaction-virustotal:monitor:start -->\r\nMonitor report\r\n<!-- ghaction-virustotal:monitor:end -->\r\n';
+  const suffix = '\r\nUser notes after the report.';
+  const oldBody = prefix + [start, 'Old report', end].join('\r\n') + suffix;
+  const body = prefix + [start, 'New report', end].join('\n') + suffix;
+  const getRelease = vi.spyOn(octokit.rest.repos, 'getRelease');
+  type Response = Awaited<ReturnType<typeof octokit.rest.repos.getRelease>>;
+  const unchangedBody = oldBody.replace('Old report', 'New report');
+  getRelease.mockResolvedValueOnce({data: {body: oldBody}} as Response).mockResolvedValueOnce({data: {body: unchangedBody}} as Response);
+  const update = vi.spyOn(octokit.rest.repos, 'updateRelease').mockResolvedValue({} as Response);
+  await ghrelease.updateReleaseBody(octokit, 42, 'files', 'New report');
+  await ghrelease.updateReleaseBody(octokit, 42, 'files', 'New report');
+  expect(update.mock.calls).toEqual([[{...github.context.repo, release_id: 42, body}]]);
+});
+
+it.each(['start', 'end', 'end start', 'start end start end'])('leaves release notes intact for malformed markers (%s)', async markers => {
+  const octokit = github.getOctokit('test');
+  const body = markers
+    .split(' ')
+    .map(marker => `<!-- ghaction-virustotal:files:${marker} -->\nHandwritten notes`)
+    .join('\n');
+  vi.spyOn(octokit.rest.repos, 'getRelease').mockResolvedValue({data: {body}} as Awaited<ReturnType<typeof octokit.rest.repos.getRelease>>);
+  const update = vi.spyOn(octokit.rest.repos, 'updateRelease');
+  await ghrelease.updateReleaseBody(octokit, 42, 'files', 'New report');
+  expect(update).not.toHaveBeenCalled();
 });
 
 it('fails without listing assets when the selected release is inaccessible', async () => {
