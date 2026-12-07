@@ -25,6 +25,7 @@ ___
   * [inputs](#inputs)
   * [outputs](#outputs)
 * [Notes](#notes)
+  * [Job summary](#job-summary)
   * [File patterns](#file-patterns)
   * [Duplicate uploads](#duplicate-uploads)
 * [Contributing](#contributing)
@@ -170,6 +171,7 @@ Following inputs can be used as `step.with` keys
 | `release_id`               | Number |         | Numeric ID of the release to scan in the current repository                                                                                                                                               |
 | `vt_monitor`               | Bool   | `false` | If enabled, files will be uploaded to [VirusTotal Monitor](https://docs.virustotal.com/reference/software-publishers) endpoint                                                                            |
 | `monitor_path`**¹**        | String | `/`     | A path relative to current monitor user root folder to upload files                                                                                                                                       |
+| `summary`                  | Bool   | `true`  | Write VirusTotal report links to the [job summary](#job-summary).                                                                                                                                         |
 | `update_release_body`**²** | Bool   | `false` | If enabled, analysis link(s) will be appended to the release body                                                                                                                                         |
 | `github_token`**³**        | String |         | [GitHub Token](https://help.github.com/en/actions/configuring-and-managing-workflows/authenticating-with-the-github_token) used to create an authenticated client for GitHub API as provided by `secrets` |
 | `request_rate`             | Number | `0`     | API request-rate in requests/minute. Set to `4` or lower when using the standard free public API. `0` to disable rate-limit.                                                                              |
@@ -188,6 +190,15 @@ The following outputs are available
 | `analysis`    | String  | Analysis results formatted as `<filename>=<analysisURL>` (comma separated) |
 
 ## Notes
+
+### Job summary
+
+Open the workflow run's **Summary** page for links to the VirusTotal reports.
+Each successful upload contributes one link, labeled with the local file path
+or release asset name. Skipped files are omitted. If a later upload fails, the
+summary still includes the links from earlier uploads.
+
+Set `summary: false` in the step's `with` block to skip the job summary.
 
 ### File patterns
 

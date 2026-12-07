@@ -11,7 +11,7 @@ import {VirusTotal} from './virustotal.js';
 
 let octokit: ReturnType<typeof github.getOctokit>;
 let inputs: context.Inputs;
-const outputAnalysis: string[] = [];
+const uploads: {name: string; url: string}[] = [];
 
 async function run() {
   try {
@@ -33,11 +33,27 @@ async function run() {
     }
 
     await core.group(`Setting output analysis`, async () => {
-      core.setOutput('analysis', outputAnalysis.join(','));
-      core.info(`analysis=${outputAnalysis.join(',')}`);
+      const analysis = uploads.map(({name, url}) => `${name}=${url}`).join(',');
+      core.setOutput('analysis', analysis);
+      core.info(`analysis=${analysis}`);
     });
   } catch (error) {
     core.setFailed(error.message);
+  } finally {
+    await writeJobSummary();
+  }
+}
+
+async function writeJobSummary() {
+  if (!inputs?.summary || !process.env.GITHUB_STEP_SUMMARY || uploads.length === 0) {
+    return;
+  }
+  const escapeHtml = (value: string) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+  const links = uploads.map(({name, url}) => `<a href="${escapeHtml(url)}">${escapeHtml(name.replace(/[\r\n]+/g, ' '))}</a>`);
+  try {
+    await core.summary.addHeading('🛡 <a href="https://github.com/crazy-max/ghaction-virustotal">VirusTotal GitHub Action</a> analysis', 2).addList(links).write();
+  } catch (error) {
+    core.warning(`Cannot write VirusTotal job summary: ${error.message}`);
   }
 }
 
@@ -56,7 +72,7 @@ async function runForLocalFiles(vt: VirusTotal, limiter: RateLimiter | undefined
       }
       const upload = inputs.vtMonitor ? await vt.monitorItems(filepath, inputs.monitorPath) : await vt.files(filepath);
       if (upload) {
-        outputAnalysis.push(`${filepath}=${upload.url}`);
+        uploads.push({name: filepath, url: upload.url});
         core.info(`${filepath} successfully uploaded. Check detection analysis at ${upload.url}`);
       }
     });
@@ -72,7 +88,6 @@ async function runForRelease(release: ghrelease.Release, vt: VirusTotal, limiter
     return;
   }
 
-  const links: string[] = [];
   await core.group(`${assets.length} asset(s) will be sent to VirusTotal for analysis.`, async () => {
     const dlretrycb = (msg: string): void => {
       core.debug(msg);
@@ -86,13 +101,13 @@ async function runForRelease(release: ghrelease.Release, vt: VirusTotal, limiter
       const filepath = await ghrelease.downloadReleaseAsset(octokit, asset, path.join(context.tmpDir(), asset.name), dlretrycb);
       const upload = inputs.vtMonitor ? await vt.monitorItems(filepath, inputs.monitorPath) : await vt.files(filepath);
       if (upload) {
-        outputAnalysis.push(`${asset.name}=${upload.url}`);
+        uploads.push({name: asset.name, url: upload.url});
         core.info(`${asset.name} successfully uploaded. Check detection analysis at ${upload.url}`);
-        links.push(`  * [\`${asset.name}\`](${upload.url})`);
       }
     });
   });
-  if (inputs.updateReleaseBody && links.length > 0) {
+  if (inputs.updateReleaseBody && uploads.length > 0) {
+    const links = uploads.map(({name, url}) => `  * [\`${name}\`](${url})`);
     release.body ??= '';
     if (links.length <= 5) {
       release.body += `\n\n🛡 [VirusTotal GitHub Action](https://github.com/crazy-max/ghaction-virustotal) analysis:\n${links.join('\n')}`;
