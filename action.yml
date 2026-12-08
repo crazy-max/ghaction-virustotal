@@ -8,7 +8,7 @@ branding:
 
 inputs:
   vt_api_key:
-    description: 'The GitHub token used to create an authenticated client for GitHub API'
+    description: 'VirusTotal API key used to upload files for analysis'
     required: true
   files:
     description: 'Filesystem globs for local files or regular expressions for release asset'
@@ -31,7 +31,7 @@ inputs:
   update_release_body:
     description: 'Write or refresh the report links in the release body'
     default: 'false'
-    required: true
+    required: false
   github_token:
     description: 'The GitHub token used to create an authenticated client for GitHub API'
     default: ${{ github.token }}
@@ -39,7 +39,7 @@ inputs:
   request_rate:
     description: 'Maximum VirusTotal API requests per minute as a non-negative integer. Set to 0 to disable rate limiting.'
     default: '0'
-    required: true
+    required: false
 
 outputs:
   analysis:

@@ -3,6 +3,7 @@ import {afterEach, beforeEach, expect, it, vi} from 'vitest';
 import * as context from '../src/context.js';
 
 beforeEach(() => {
+  vi.stubEnv('INPUT_FILES', '*.txt');
   vi.stubEnv('INPUT_RELEASE_ID', '');
   vi.stubEnv('INPUT_REQUEST_RATE', '');
   vi.stubEnv('INPUT_VT_MONITOR', 'false');
