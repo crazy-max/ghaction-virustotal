@@ -60,14 +60,22 @@ async function writeJobSummary() {
 }
 
 async function runForLocalFiles(vt: VirusTotal) {
-  const files = inputs.files.flatMap(pattern => globSync(pattern, {windowsPathsNoEscape: process.platform === 'win32'}).filter(file => lstatSync(file).isFile()));
-  if (files.length == 0) {
+  const files = new Map<string, string>();
+  for (const pattern of inputs.files) {
+    for (const filepath of globSync(pattern, {windowsPathsNoEscape: process.platform === 'win32'})) {
+      const resolved = path.resolve(filepath);
+      if (!files.has(resolved) && lstatSync(filepath).isFile()) {
+        files.set(resolved, filepath);
+      }
+    }
+  }
+  if (files.size === 0) {
     core.warning(`No files were found. Please check the 'files' input.`);
     return;
   }
 
-  await core.group(`${files.length} file(s) will be sent to VirusTotal for analysis`, async () => {
-    for (const filepath of files) {
+  await core.group(`${files.size} file(s) will be sent to VirusTotal for analysis`, async () => {
+    for (const filepath of files.values()) {
       const upload = inputs.vtMonitor ? await vt.monitorItems(filepath, inputs.monitorPath) : await vt.files(filepath);
       if (upload) {
         uploads.push({name: filepath, url: upload.url});
