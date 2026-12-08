@@ -2,11 +2,35 @@ import {expect, it, vi} from 'vitest';
 import {createHash} from 'node:crypto';
 import {readFileSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
-import {join} from 'node:path';
+import {join, resolve} from 'node:path';
 import axios from 'axios';
 import * as core from '@actions/core';
 
 vi.mock('@actions/core', async () => ({...(await vi.importActual('@actions/core')), warning: vi.fn()}));
+
+it('uploads overlapping local matches once using their first path and input order', async () => {
+  vi.resetModules();
+  const first = join('tests', 'fixtures', 'data', 'foo', 'bar.txt');
+  const second = resolve('tests/fixtures/app/main.go');
+  const patterns = ['tests/fixtures/data/**/*.txt', second, resolve('tests/fixtures/data/foo/*.txt'), 'tests/fixtures/app/*.go'];
+  const client = axios.create();
+  const post = vi.spyOn(client, 'post').mockResolvedValue({data: {data: {id: 'scan'}}});
+  vi.spyOn(axios, 'create').mockReturnValue(client);
+  const setOutput = vi.spyOn(core, 'setOutput').mockImplementation(() => {});
+  try {
+    vi.stubEnv('INPUT_FILES', patterns.map(pattern => pattern.replaceAll('\\', '/')).join('\n'));
+    vi.stubEnv('INPUT_GITHUB_TOKEN', 'test');
+    vi.stubEnv('INPUT_VT_MONITOR', 'false');
+    vi.stubEnv('INPUT_UPDATE_RELEASE_BODY', 'false');
+    await import('../src/main.js');
+    const url = 'https://www.virustotal.com/gui/file-analysis/scan/detection';
+    await vi.waitFor(() => expect(setOutput).toHaveBeenCalledWith('analysis', `${first}=${url},${second}=${url}`));
+    expect(post).toHaveBeenCalledTimes(2);
+  } finally {
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+  }
+});
 
 it.runIf(process.platform === 'win32')('scans local files matched by a Windows backslash glob', async () => {
   vi.resetModules();
