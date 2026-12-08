@@ -124,7 +124,12 @@ it.each(['start', 'end', 'end start', 'start end start end'])('leaves release no
   expect(update).not.toHaveBeenCalled();
 });
 
-it('fails without listing assets when the selected release is inaccessible', async () => {
+it.each([
+  {key: '', files: '.txt$', error: 'Input required and not supplied: vt_api_key', lookups: 0},
+  {key: 'test', files: '', error: 'Input required and not supplied: files', lookups: 0},
+  {key: 'test', files: ', ,', error: "You must enter at least one path glob in the input 'files'", lookups: 0},
+  {key: 'test', files: '.txt$', error: 'Cannot get release 42: Error: Not Found', lookups: 1}
+])('fails before listing assets with "$error" ($lookups release lookups)', async ({key, files, error, lookups}) => {
   vi.resetModules();
   const setFailed = vi.fn();
   const getRelease = vi.fn().mockRejectedValue(new Error('Not Found'));
@@ -137,12 +142,14 @@ it('fails without listing assets when the selected release is inaccessible', asy
     getOctokit: () => ({rest: {repos: {getRelease, getReleaseByTag}}, paginate})
   }));
   try {
+    vi.stubEnv('INPUT_VT_API_KEY', key);
     vi.stubEnv('INPUT_RELEASE_ID', '42');
-    vi.stubEnv('INPUT_FILES', '.txt$');
+    vi.stubEnv('INPUT_FILES', files);
     vi.stubEnv('INPUT_VT_MONITOR', 'false');
     vi.stubEnv('INPUT_UPDATE_RELEASE_BODY', 'false');
     await import('../src/main.js');
-    await vi.waitFor(() => expect(setFailed).toHaveBeenCalledWith('Cannot get release 42: Error: Not Found'));
+    await vi.waitFor(() => expect(setFailed).toHaveBeenCalledWith(error));
+    expect(getRelease).toHaveBeenCalledTimes(lookups);
     expect(getReleaseByTag).not.toHaveBeenCalled();
     expect(paginate).not.toHaveBeenCalled();
   } finally {

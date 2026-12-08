@@ -24,8 +24,8 @@ export async function getInputs(): Promise<Inputs> {
     throw new Error("The 'request_rate' input must be a non-negative integer");
   }
   return {
-    vtApiKey: core.getInput('vt_api_key'),
-    files: core.getMultilineInput('files').flatMap(line =>
+    vtApiKey: core.getInput('vt_api_key', {required: true}),
+    files: core.getMultilineInput('files', {required: true}).flatMap(line =>
       line
         .split(',')
         .map(pattern => pattern.trim())
