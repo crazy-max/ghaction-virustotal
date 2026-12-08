@@ -57,6 +57,35 @@ describe('virustotal', () => {
     });
   });
 
+  it('uploads after an unknown hash and returns the new analysis', async () => {
+    const client = axios.create();
+    const lookup = vi.spyOn(client, 'get').mockRejectedValue({isAxiosError: true, response: {status: 404}});
+    const post = vi.spyOn(client, 'post').mockResolvedValue({data: {data: {id: 'new-analysis'}}});
+    const create = vi.spyOn(axios, 'create').mockReturnValue(client);
+    try {
+      const report = await new VirusTotal('test').files(path.join(fixturesDir, 'data/foo/bar.txt'), true);
+      expect(lookup.mock.calls).toEqual([['/files/cdf614b868c95c1367f3407bc43f9d74f10dfc0a96b2117808eb68569d6bb568']]);
+      expect(post).toHaveBeenCalledTimes(1);
+      expect(report.url).toBe('https://www.virustotal.com/gui/file-analysis/new-analysis/detection');
+    } finally {
+      create.mockRestore();
+    }
+  });
+
+  it.each([401, 429, 500])('fails without uploading when the lookup returns HTTP %i', async status => {
+    const client = axios.create();
+    const error = {isAxiosError: true, response: {status}};
+    vi.spyOn(client, 'get').mockRejectedValue(error);
+    const post = vi.spyOn(client, 'post');
+    const create = vi.spyOn(axios, 'create').mockReturnValue(client);
+    try {
+      await expect(new VirusTotal('test').files(path.join(fixturesDir, 'data/foo/bar.txt'), true)).rejects.toMatchObject({message: expect.stringContaining(`HTTP ${status}`), cause: error});
+      expect(post).not.toHaveBeenCalled();
+    } finally {
+      create.mockRestore();
+    }
+  });
+
   it.skipIf(!process.env.VT_API_KEY)(
     'uploads asset on VirusTotal',
     async () => {
@@ -95,6 +124,7 @@ describe('virustotal', () => {
 
   it('takes one token before every VirusTotal request across uploads', async () => {
     const events: string[] = [];
+    const lookup = 'get /files/cdf614b868c95c1367f3407bc43f9d74f10dfc0a96b2117808eb68569d6bb568';
     const uploadUrl = 'https://upload.example.com/one-time';
     const client = axios.create({
       adapter: async config => {
@@ -107,16 +137,16 @@ describe('virustotal', () => {
     vi.useFakeTimers({toFake: ['performance', 'setTimeout', 'clearTimeout']});
     try {
       const vt = new VirusTotal('test', 1);
-      await vt.files(path.join(fixturesDir, 'data/foo/bar.txt'));
+      await vt.files(path.join(fixturesDir, 'data/foo/bar.txt'), true);
       fs.truncateSync(largeFile, 32 * 1024 * 1024);
       const upload = vt.monitorItems(largeFile);
       await vi.advanceTimersByTimeAsync(59_999);
-      expect(events).toEqual(['post /files']);
+      expect(events).toEqual([lookup]);
       await vi.advanceTimersByTimeAsync(60_000);
-      expect(events).toEqual(['post /files', 'get /monitor/items/upload_url']);
+      expect(events).toEqual([lookup, 'get /monitor/items/upload_url']);
       await vi.advanceTimersByTimeAsync(1);
       await upload;
-      expect(events).toEqual(['post /files', 'get /monitor/items/upload_url', `post ${uploadUrl}`]);
+      expect(events).toEqual([lookup, 'get /monitor/items/upload_url', `post ${uploadUrl}`]);
     } finally {
       vi.useRealTimers();
       create.mockRestore();

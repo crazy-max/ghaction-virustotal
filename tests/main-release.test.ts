@@ -47,6 +47,10 @@ it.each([
     };
   });
   const client = axios.create();
+  const lookup = vi
+    .spyOn(client, 'get')
+    .mockResolvedValueOnce({data: {data: {type: 'file'}}})
+    .mockRejectedValue({isAxiosError: true, response: {status: 404}});
   const duplicate = {isAxiosError: true, response: {status: 409, data: {error: {code: 'AlreadyExistsError'}}}};
   const post = vi.spyOn(client, 'post').mockRejectedValue(duplicate).mockRejectedValueOnce(duplicate);
   if (hasSuccess) {
@@ -60,6 +64,7 @@ it.each([
     vi.stubEnv('INPUT_FILES', '.txt$');
     vi.stubEnv('INPUT_GITHUB_TOKEN', 'test');
     vi.stubEnv('INPUT_VT_MONITOR', String(monitor));
+    vi.stubEnv('INPUT_REUSE_EXISTING_REPORT', 'true');
     vi.stubEnv('INPUT_UPDATE_RELEASE_BODY', 'true');
     await import('../src/main.js');
     const monitorReport = 'https://www.virustotal.com/monitor/analyses/item:second-analysis';
@@ -69,7 +74,8 @@ it.each([
       reports = hasSuccess ? [['second.txt', monitorReport]] : [];
     }
     await vi.waitFor(() => expect(setOutput).toHaveBeenCalledWith('analysis', reports.map(([name, url]) => `${name}=${url}`).join(',')));
-    expect(post).toHaveBeenCalledTimes(2);
+    expect(lookup).toHaveBeenCalledTimes(monitor ? 0 : 2);
+    expect(post).toHaveBeenCalledTimes(monitor ? 2 : 1);
     expect(downloaded).toHaveLength(2);
     expect(downloaded.every(filepath => !existsSync(dirname(filepath)))).toBe(true);
     expect(repos.getReleaseAsset).toHaveBeenCalledWith(expect.objectContaining({request: expect.objectContaining({parseSuccessResponseBody: false})}));
