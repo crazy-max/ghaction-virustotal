@@ -35,19 +35,20 @@ export class VirusTotal {
     }
   }
 
-  public async files(filename: string): Promise<UploadData> {
+  public async files(filename: string, reuseExistingReport = false): Promise<UploadData> {
     const name = basename(filename);
     try {
-      const upload = await this.postFile('/files', filename);
+      const file = await openAsBlob(filename, {type: mimeOrDefault(filename)});
+      const report = reuseExistingReport ? await this.fileReport(file) : undefined;
+      if (report && (await this.hasFileReport(report.id))) {
+        core.info(`Reusing existing VirusTotal report for ${name}: ${report.url}`);
+        return report;
+      }
+      const upload = await this.postFile('/files', file, name);
       if ('duplicate' in upload) {
-        const hash = createHash('sha256');
-        for await (const chunk of upload.file.stream()) {
-          hash.update(chunk);
-        }
-        const sha256 = hash.digest('hex');
-        const url = `https://www.virustotal.com/gui/file/${sha256}/detection`;
-        core.warning(`Skipping upload of ${name}: ${upload.duplicate}. File report: ${url}`);
-        return {id: sha256, type: 'file', url};
+        const existing = report ?? (await this.fileReport(file));
+        core.warning(`Skipping upload of ${name}: ${upload.duplicate}. File report: ${existing.url}`);
+        return existing;
       }
       const data = upload.data;
       data.url = `https://www.virustotal.com/gui/file-analysis/${data.id}/detection`;
@@ -63,7 +64,8 @@ export class VirusTotal {
     core.debug(`monitorItems path: ${itemPath}`);
 
     try {
-      const upload = await this.postFile('/monitor/items', filename, itemPath);
+      const file = await openAsBlob(filename, {type: mimeOrDefault(filename)});
+      const upload = await this.postFile('/monitor/items', file, name, itemPath);
       if ('duplicate' in upload) {
         core.warning(`Skipping ${itemPath}: ${upload.duplicate}`);
         return;
@@ -76,11 +78,31 @@ export class VirusTotal {
     }
   }
 
-  private async postFile(endpoint: string, filename: string, itemPath?: string): Promise<{data: UploadData} | {duplicate: string; file: Blob}> {
-    const file = await openAsBlob(filename, {type: mimeOrDefault(filename)});
+  private async fileReport(file: Blob): Promise<UploadData> {
+    const hash = createHash('sha256');
+    for await (const chunk of file.stream()) {
+      hash.update(chunk);
+    }
+    const id = hash.digest('hex');
+    return {id, type: 'file', url: `https://www.virustotal.com/gui/file/${id}/detection`};
+  }
+
+  private async hasFileReport(id: string): Promise<boolean> {
+    try {
+      await this.instance.get(`/files/${id}`);
+      return true;
+    } catch (error) {
+      if (axios.isAxiosError(error) && error.response?.status === 404) {
+        return false;
+      }
+      throw error;
+    }
+  }
+
+  private async postFile(endpoint: string, file: Blob, name: string, itemPath?: string): Promise<{data: UploadData} | {duplicate: string}> {
     const url = await this.uploadUrl(endpoint, file.size);
     const form = new FormData();
-    form.append('file', file, basename(filename));
+    form.append('file', file, name);
     if (itemPath) {
       form.append('path', itemPath);
     }
@@ -92,7 +114,7 @@ export class VirusTotal {
       if (axios.isAxiosError(error) && error.response?.status === 409) {
         const code = error.response.data?.error?.code;
         if (code === 'AlreadyExistsError' || code === 'AlreadySubmittedError') {
-          return {duplicate: this.describeError(error), file};
+          return {duplicate: this.describeError(error)};
         }
       }
       throw error;

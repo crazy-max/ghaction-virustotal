@@ -27,6 +27,7 @@ ___
 * [Notes](#notes)
   * [Job summary](#job-summary)
   * [File patterns](#file-patterns)
+  * [Reusing file reports](#reusing-file-reports)
   * [Duplicate uploads](#duplicate-uploads)
 * [Contributing](#contributing)
 * [License](#license)
@@ -168,12 +169,13 @@ Following inputs can be used as `step.with` keys
 | `vt_api_key`               | String |         | [VirusTotal API key](https://docs.virustotal.com/reference/authentication) used to upload files for analysis (**required**)                                                                               |
 | `files`                    | String |         | Filesystem globs for local files or regular expressions for release asset. See [File patterns](#file-patterns) (**required**)                                                                             |
 | `release_id`               | Number |         | Numeric ID of the release to scan in the current repository                                                                                                                                               |
+| `reuse_existing_report`    | Bool   | `false` | Reuse an existing file report for regular scans. See [Reusing file reports](#reusing-file-reports).                                                                                                       |
 | `vt_monitor`               | Bool   | `false` | If enabled, files will be uploaded to [VirusTotal Monitor](https://docs.virustotal.com/reference/software-publishers) endpoint                                                                            |
 | `monitor_path`**¹**        | String | `/`     | A path relative to current monitor user root folder to upload files                                                                                                                                       |
+| `request_rate`             | Number | `0`     | Maximum VirusTotal API requests per minute as a non-negative integer. Use `4` or lower for the standard free public API. Set to `0` to disable rate limiting.                                             |
 | `summary`                  | Bool   | `true`  | Write VirusTotal report links to the [job summary](#job-summary).                                                                                                                                         |
 | `update_release_body`**²** | Bool   | `false` | Write or refresh the report links in the release body                                                                                                                                                     |
 | `github_token`**³**        | String |         | [GitHub Token](https://help.github.com/en/actions/configuring-and-managing-workflows/authenticating-with-the-github_token) used to create an authenticated client for GitHub API as provided by `secrets` |
-| `request_rate`             | Number | `0`     | Maximum VirusTotal API requests per minute as a non-negative integer. Use `4` or lower for the standard free public API. Set to `0` to disable rate limiting.                                             |
 
 > [!NOTE]
 > * **¹** Only available if `vt_monitor` is enabled.
@@ -219,6 +221,17 @@ On Windows, both `/` and `\` are path separators. To match a literal opening
 bracket in a filename, use `[[]`.
 
 List one pattern per line. Commas also separate patterns in both modes.
+
+### Reusing file reports
+
+Set `reuse_existing_report: true` to look up each file by SHA-256 before a
+regular scan. If VirusTotal knows the hash, the action returns the existing
+report link and skips the upload. The report may come from an earlier scan.
+An unknown hash (HTTP 404) proceeds to upload. Other lookup errors fail the
+step. Each lookup counts toward `request_rate`.
+
+This applies to local files and release assets. VirusTotal Monitor continues
+uploading to `monitor_path` regardless of this setting.
 
 ### Duplicate uploads
 

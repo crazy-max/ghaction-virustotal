@@ -8,24 +8,30 @@ import * as core from '@actions/core';
 
 vi.mock('@actions/core', async () => ({...(await vi.importActual('@actions/core')), warning: vi.fn()}));
 
-it('uploads overlapping local matches once using their first path and input order', async () => {
+it.each([false, true])('processes overlapping local matches once in input order (reuse_existing_report=%s)', async reuse => {
   vi.resetModules();
   const first = join('tests', 'fixtures', 'data', 'foo', 'bar.txt');
   const second = resolve('tests/fixtures/app/main.go');
   const patterns = ['tests/fixtures/data/**/*.txt', second, resolve('tests/fixtures/data/foo/*.txt'), 'tests/fixtures/app/*.go'];
   const client = axios.create();
+  const lookup = vi.spyOn(client, 'get').mockResolvedValue({data: {data: {type: 'file'}}});
   const post = vi.spyOn(client, 'post').mockResolvedValue({data: {data: {id: 'scan'}}});
   vi.spyOn(axios, 'create').mockReturnValue(client);
   const setOutput = vi.spyOn(core, 'setOutput').mockImplementation(() => {});
   try {
     vi.stubEnv('INPUT_FILES', patterns.map(pattern => pattern.replaceAll('\\', '/')).join('\n'));
     vi.stubEnv('INPUT_GITHUB_TOKEN', 'test');
+    vi.stubEnv('INPUT_REUSE_EXISTING_REPORT', String(reuse));
     vi.stubEnv('INPUT_VT_MONITOR', 'false');
     vi.stubEnv('INPUT_UPDATE_RELEASE_BODY', 'false');
     await import('../src/main.js');
-    const url = 'https://www.virustotal.com/gui/file-analysis/scan/detection';
-    await vi.waitFor(() => expect(setOutput).toHaveBeenCalledWith('analysis', `${first}=${url},${second}=${url}`));
-    expect(post).toHaveBeenCalledTimes(2);
+    const reports = [first, second].map(file => {
+      const report = reuse ? `file/${createHash('sha256').update(readFileSync(file)).digest('hex')}` : 'file-analysis/scan';
+      return `${file}=https://www.virustotal.com/gui/${report}/detection`;
+    });
+    await vi.waitFor(() => expect(setOutput).toHaveBeenCalledWith('analysis', reports.join(',')));
+    expect(lookup).toHaveBeenCalledTimes(reuse ? 2 : 0);
+    expect(post).toHaveBeenCalledTimes(reuse ? 0 : 2);
   } finally {
     vi.restoreAllMocks();
     vi.unstubAllEnvs();

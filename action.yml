@@ -16,6 +16,10 @@ inputs:
   release_id:
     description: 'Numeric ID of the release in the current repository whose assets will be scanned'
     required: false
+  reuse_existing_report:
+    description: 'Reuse the VirusTotal file report for a known SHA-256 on regular scans'
+    default: 'false'
+    required: false
   vt_monitor:
     description: 'If enabled, files will be uploaded to VirusTotal Monitor endpoint'
     default: 'false'
@@ -23,6 +27,10 @@ inputs:
   monitor_path:
     description: 'A path relative to current monitor user root folder to upload files'
     default: '/'
+    required: false
+  request_rate:
+    description: 'Maximum VirusTotal API requests per minute as a non-negative integer. Set to 0 to disable rate limiting.'
+    default: '0'
     required: false
   summary:
     description: 'Write VirusTotal report links to the workflow job summary'
@@ -35,10 +43,6 @@ inputs:
   github_token:
     description: 'The GitHub token used to create an authenticated client for GitHub API'
     default: ${{ github.token }}
-    required: false
-  request_rate:
-    description: 'Maximum VirusTotal API requests per minute as a non-negative integer. Set to 0 to disable rate limiting.'
-    default: '0'
     required: false
 
 outputs:

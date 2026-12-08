@@ -7,6 +7,7 @@ const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ghaction-virustotal-'));
 
 process.env = Object.assign({}, process.env, {
   TEMP: tmpDir,
+  INPUT_REUSE_EXISTING_REPORT: 'false',
   INPUT_SUMMARY: 'true',
   INPUT_VT_API_KEY: 'test',
   RUNNER_TEMP: path.join(tmpDir, 'runner-temp'),

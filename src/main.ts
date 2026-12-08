@@ -74,9 +74,9 @@ async function runForLocalFiles(vt: VirusTotal) {
     return;
   }
 
-  await core.group(`${files.size} file(s) will be sent to VirusTotal for analysis`, async () => {
+  await core.group(`Processing ${files.size} file(s) for VirusTotal analysis`, async () => {
     for (const filepath of files.values()) {
-      const upload = inputs.vtMonitor ? await vt.monitorItems(filepath, inputs.monitorPath) : await vt.files(filepath);
+      const upload = inputs.vtMonitor ? await vt.monitorItems(filepath, inputs.monitorPath) : await vt.files(filepath, inputs.reuseExistingReport);
       if (upload) {
         uploads.push({name: filepath, url: upload.url});
         core.info(`VirusTotal report for ${filepath}: ${upload.url}`);
@@ -94,13 +94,13 @@ async function runForRelease(release: ghrelease.Release, vt: VirusTotal) {
     return;
   }
 
-  await core.group(`${assets.length} asset(s) will be sent to VirusTotal for analysis.`, async () => {
+  await core.group(`Processing ${assets.length} asset(s) for VirusTotal analysis`, async () => {
     for (const asset of assets) {
       core.info(`Downloading release asset ${asset.name}...`);
       const dir = mkdtempSync(path.join(tmpdir(), 'ghaction-virustotal-'));
       try {
         const filepath = await ghrelease.downloadReleaseAsset(octokit, asset, path.join(dir, asset.name));
-        const upload = inputs.vtMonitor ? await vt.monitorItems(filepath, inputs.monitorPath) : await vt.files(filepath);
+        const upload = inputs.vtMonitor ? await vt.monitorItems(filepath, inputs.monitorPath) : await vt.files(filepath, inputs.reuseExistingReport);
         if (upload) {
           uploads.push({name: asset.name, url: upload.url});
           core.info(`VirusTotal report for ${asset.name}: ${upload.url}`);

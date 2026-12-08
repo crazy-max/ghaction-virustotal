@@ -4,12 +4,13 @@ export interface Inputs {
   vtApiKey: string;
   files: string[];
   releaseId?: number;
+  reuseExistingReport: boolean;
   vtMonitor: boolean;
   monitorPath: string;
+  requestRate: number;
   summary: boolean;
   updateReleaseBody: boolean;
   githubToken: string;
-  requestRate: number;
 }
 
 export async function getInputs(): Promise<Inputs> {
@@ -32,11 +33,12 @@ export async function getInputs(): Promise<Inputs> {
         .filter(Boolean)
     ),
     releaseId,
+    reuseExistingReport: core.getBooleanInput('reuse_existing_report'),
     vtMonitor: core.getBooleanInput('vt_monitor'),
     monitorPath: core.getInput('monitor_path') || '/',
+    requestRate,
     summary: core.getBooleanInput('summary'),
     updateReleaseBody: core.getBooleanInput('update_release_body'),
-    githubToken: core.getInput('github_token'),
-    requestRate
+    githubToken: core.getInput('github_token')
   };
 }
