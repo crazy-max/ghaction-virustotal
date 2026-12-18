@@ -468,6 +468,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@isaacs/nonrecursive-glob-match@npm:^1.1.7":
+  version: 1.1.7
+  resolution: "@isaacs/nonrecursive-glob-match@npm:1.1.7"
+  checksum: 10/adccc04c23004c9c790358b3f28646d820c785b03f6d1e3b5afebc6d0f6f1758e781c3be97a6284504af7d72768eaadfa5d1f5a94f9411d2e78bca253f154770
+  languageName: node
+  linkType: hard
+
 "@isaacs/string-locale-compare@npm:^1.1.0":
   version: 1.1.0
   resolution: "@isaacs/string-locale-compare@npm:1.1.0"
@@ -2390,13 +2397,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"glob@npm:15.0.2":
-  version: 15.0.2
-  resolution: "glob@npm:15.0.2"
+"glob@npm:15.0.5":
+  version: 15.0.5
+  resolution: "glob@npm:15.0.5"
   dependencies:
-    minimatch: "npm:^11.0.10"
-    path-scurry: "npm:^4.1.0"
-  checksum: 10/e3ac893052a5814353cdd0df157b55007fba051a3f25f7fc5844739fc95574daa83d48ec9505821f70f012062eb59e274b03d5e61ae048424587bb386703395b
+    minimatch: "npm:^11.0.13"
+    path-scurry: "npm:^4.1.2"
+  checksum: 10/e95b31d107bdf905dd9aa868153545f681817876a2e126f9ace4df613e27100c3f118b16cc0d12140dd029e7cb866500b8c83ae5fda4d1693343f1c47be4b497
   languageName: node
   linkType: hard
 
@@ -3000,13 +3007,23 @@ __metadata:
   languageName: node
   linkType: hard
 
-"minimatch@npm:^11.0.1, minimatch@npm:^11.0.10, minimatch@npm:^11.0.2, minimatch@npm:^11.0.5, minimatch@npm:^11.0.8, minimatch@npm:^11.0.9":
+"minimatch@npm:^11.0.1, minimatch@npm:^11.0.2, minimatch@npm:^11.0.5, minimatch@npm:^11.0.8, minimatch@npm:^11.0.9":
   version: 11.0.13
   resolution: "minimatch@npm:11.0.13"
   dependencies:
     "@isaacs/nonrecursive-glob-match": "npm:^1.1.0"
     brace-expansion: "npm:^5.0.12"
   checksum: 10/346d13e4cfe73ea23a0f4a83923ed43e1c9e7cf2e64fa5c1d39fc95626a8cbf95735bc95fab6d40c19f047701224b7070317518ef972edd0e617ad2439618bd4
+  languageName: node
+  linkType: hard
+
+"minimatch@npm:^11.0.13":
+  version: 11.0.16
+  resolution: "minimatch@npm:11.0.16"
+  dependencies:
+    "@isaacs/nonrecursive-glob-match": "npm:^1.1.7"
+    brace-expansion: "npm:^5.0.12"
+  checksum: 10/af812a08cf4e90a07ded32211d9a6d0f238a5c719e28b8120afb6989e00ba6f73270b7a18ba9ca25d658519f13ff099529b716452433f3e34302492524b38fcb
   languageName: node
   linkType: hard
 
@@ -3376,10 +3393,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"path-scurry@npm:^4.1.0":
-  version: 4.1.1
-  resolution: "path-scurry@npm:4.1.1"
-  checksum: 10/83bbbc154fbc70dad12f72b0483dccd5a0bfa9080a2d343f732b8af963f2d95a75c4213879b5417387a8beb06c0d3213987aa656bfd532c6a4f9d9b1f2a75cfb
+"path-scurry@npm:^4.1.2":
+  version: 4.1.2
+  resolution: "path-scurry@npm:4.1.2"
+  checksum: 10/1ec1e7216e26924975468d4b1af966c2595bc71106a3ac0ea799bcc9f21085d95580818e5db10830fb1847506ed9a0fd2c024c9e97e0aa092090422dd4c4454d
   languageName: node
   linkType: hard
 
@@ -3953,7 +3970,7 @@ __metadata:
     eslint-config-prettier: "npm:10.1.9"
     eslint-plugin-prettier: "npm:5.5.7"
     generate-license-file: "npm:4.2.5"
-    glob: "npm:15.0.2"
+    glob: "npm:15.0.5"
     globals: "npm:17.15.0"
     limiter: "npm:4.1.0"
     mime: "npm:4.1.2"
