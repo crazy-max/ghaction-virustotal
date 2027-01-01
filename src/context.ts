@@ -7,6 +7,7 @@ export interface Inputs {
   reuseExistingReport: boolean;
   vtMonitor: boolean;
   monitorPath: string;
+  monitorGroupId: string;
   requestRate: number;
   summary: boolean;
   updateReleaseBody: boolean;
@@ -36,6 +37,7 @@ export async function getInputs(): Promise<Inputs> {
     reuseExistingReport: core.getBooleanInput('reuse_existing_report'),
     vtMonitor: core.getBooleanInput('vt_monitor'),
     monitorPath: core.getInput('monitor_path') || '/',
+    monitorGroupId: core.getInput('monitor_group_id'),
     requestRate,
     summary: core.getBooleanInput('summary'),
     updateReleaseBody: core.getBooleanInput('update_release_body'),
