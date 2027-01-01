@@ -122,6 +122,39 @@ describe('virustotal', () => {
     }
   });
 
+  it('checks group limits only for Monitor quota errors and preserves the upload error', async () => {
+    const client = axios.create();
+    const error = {isAxiosError: true, response: {status: 429, data: {error: {code: 'QuotaExceededError', message: 'Quota exceeded'}}}};
+    vi.spyOn(client, 'post').mockRejectedValue(error);
+    const quotas = {
+      monitor_storage_files: {used: 500, allowed: 500},
+      monitor_storage_bytes: {used: 99, allowed: 100},
+      monitor_uploaded_files: {used: 0, allowed: 1500},
+      api_requests_daily: {used: 2, allowed: 1000}
+    };
+    const get = vi
+      .spyOn(client, 'get')
+      .mockResolvedValueOnce({data: {data: {attributes: {quotas}}}})
+      .mockRejectedValue(new Error('private lookup error'));
+    const create = vi.spyOn(axios, 'create').mockReturnValue(client);
+    try {
+      const vt = new VirusTotal('test');
+      const file = path.join(fixturesDir, 'data/foo/bar.txt');
+      await expect(vt.files(file)).rejects.toThrow('HTTP 429: QuotaExceededError');
+      await expect(vt.monitorItems(file)).rejects.toThrow('Set monitor_group_id');
+      expect(get).not.toHaveBeenCalled();
+      const message = 'Cannot send bar.txt to VirusTotal Monitor at /bar.txt: HTTP 429: QuotaExceededError: Quota exceeded';
+      await expect(vt.monitorItems(file, '/', 'example')).rejects.toMatchObject({
+        message: `${message}. This upload would exceed monitor_storage_files (500/500 used), monitor_storage_bytes (99/100 used).`,
+        cause: error
+      });
+      expect(get).toHaveBeenCalledWith('/groups/example', {timeout: 5000});
+      await expect(vt.monitorItems(file, '/', 'example')).rejects.toMatchObject({message: `${message}. Could not retrieve group quotas.`, cause: error});
+    } finally {
+      create.mockRestore();
+    }
+  });
+
   it('takes one token before every VirusTotal request across uploads', async () => {
     const events: string[] = [];
     const lookup = 'get /files/cdf614b868c95c1367f3407bc43f9d74f10dfc0a96b2117808eb68569d6bb568';

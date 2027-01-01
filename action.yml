@@ -28,6 +28,9 @@ inputs:
     description: 'A path relative to current monitor user root folder to upload files'
     default: '/'
     required: false
+  monitor_group_id:
+    description: 'VirusTotal group ID for checking quotas after a Monitor quota error'
+    required: false
   request_rate:
     description: 'Maximum VirusTotal API requests per minute as a non-negative integer. Set to 0 to disable rate limiting.'
     default: '0'

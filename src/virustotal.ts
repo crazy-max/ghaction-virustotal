@@ -58,13 +58,14 @@ export class VirusTotal {
     }
   }
 
-  public async monitorItems(filename: string, path?: string): Promise<UploadData | undefined> {
+  public async monitorItems(filename: string, path?: string, groupId?: string): Promise<UploadData | undefined> {
     const name = basename(filename);
     const itemPath: string = posix.join(path ? path : '/', name);
     core.debug(`monitorItems path: ${itemPath}`);
 
+    let file: Blob;
     try {
-      const file = await openAsBlob(filename, {type: mimeOrDefault(filename)});
+      file = await openAsBlob(filename, {type: mimeOrDefault(filename)});
       const upload = await this.postFile('/monitor/items', file, name, itemPath);
       if ('duplicate' in upload) {
         core.warning(`Skipping ${itemPath}: ${upload.duplicate}`);
@@ -74,7 +75,29 @@ export class VirusTotal {
       data.url = `https://www.virustotal.com/monitor/analyses/item:${data.id}`;
       return data;
     } catch (error) {
-      throw new Error(`Cannot send ${name} to VirusTotal Monitor at ${itemPath}: ${this.describeError(error)}`, {cause: error});
+      let reason = this.describeError(error);
+      if (axios.isAxiosError(error) && error.response?.status === 429 && error.response.data?.error?.code === 'QuotaExceededError') {
+        reason += groupId ? await this.monitorQuotaDetails(groupId, file.size) : '. Set monitor_group_id to check group quotas.';
+      }
+      throw new Error(`Cannot send ${name} to VirusTotal Monitor at ${itemPath}: ${reason}`, {cause: error});
+    }
+  }
+
+  private async monitorQuotaDetails(groupId: string, size: number): Promise<string> {
+    try {
+      const response = await this.instance.get(`/groups/${encodeURIComponent(groupId)}`, {timeout: 5000});
+      const quotas = response.data.data.attributes.quotas;
+      const limits = [];
+      for (const key of ['monitor_storage_files', 'monitor_storage_bytes', 'monitor_uploaded_files', 'monitor_uploaded_bytes', 'api_requests_hourly', 'api_requests_daily', 'api_requests_monthly']) {
+        const quota = quotas[key];
+        const required = key.endsWith('_bytes') ? size : 1;
+        if (Number.isFinite(quota?.used) && Number.isFinite(quota.allowed) && quota.used + required > quota.allowed) {
+          limits.push(`${key} (${quota.used}/${quota.allowed} used)`);
+        }
+      }
+      return limits.length ? `. This upload would exceed ${limits.join(', ')}.` : '. No matching group limit was found.';
+    } catch {
+      return '. Could not retrieve group quotas.';
     }
   }
 
