@@ -468,7 +468,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@isaacs/nonrecursive-glob-match@npm:^1.1.14":
+"@isaacs/nonrecursive-glob-match@npm:^1.1.15":
   version: 1.1.15
   resolution: "@isaacs/nonrecursive-glob-match@npm:1.1.15"
   checksum: 10/794fdc359780c727fd2ff6a43311a2fc33d836c0a1cfa8d0c3e3ee1f7adac0faeee359d8c9b03fa924c16c624f9587def64d265a5eb20583a0aac04db4dea46b
@@ -2406,13 +2406,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"glob@npm:15.0.14":
-  version: 15.0.14
-  resolution: "glob@npm:15.0.14"
+"glob@npm:15.0.20":
+  version: 15.0.20
+  resolution: "glob@npm:15.0.20"
   dependencies:
-    minimatch: "npm:^11.0.26"
-    path-scurry: "npm:^4.1.5"
-  checksum: 10/0be53d3802878224a2c16e8b0a48f0682eff4e3fa49081c821740927565d1f8e766e97f417e5efdb4f3241ff2207ac746d7bcf12cc29b4467b2bac4a10edaa6c
+    minimatch: "npm:^11.0.31"
+    path-scurry: "npm:^4.1.8"
+  checksum: 10/753098a84a2a8d36eb2960d7ffbcc2d6dea8ecdd85643eba6dfce8555978ea5e5d08a87dbd668add9024e6d71d527bb535d4b14d61d8c817bdf624a6b7112a21
   languageName: node
   linkType: hard
 
@@ -3026,13 +3026,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"minimatch@npm:^11.0.26":
-  version: 11.0.31
-  resolution: "minimatch@npm:11.0.31"
+"minimatch@npm:^11.0.31":
+  version: 11.0.33
+  resolution: "minimatch@npm:11.0.33"
   dependencies:
-    "@isaacs/nonrecursive-glob-match": "npm:^1.1.14"
+    "@isaacs/nonrecursive-glob-match": "npm:^1.1.15"
     brace-expansion: "npm:^5.1.6"
-  checksum: 10/5b2d14f1efad775828726be9703d6631a3423b22f8a76b58e582798e527b8df5352d7404ba17bf9ef0223b73888b66a9fcec91f9d954852f5433a1d905c23bb4
+  checksum: 10/8adc54a6170a033d36aae23ac01b6bf759971ee1f57235635a59db2423671e1da3b2ad3015fac434cc342c6d24984e7ac0e12094f1f4cd74b314cecb71775eed
   languageName: node
   linkType: hard
 
@@ -3402,7 +3402,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"path-scurry@npm:^4.1.5":
+"path-scurry@npm:^4.1.8":
   version: 4.1.8
   resolution: "path-scurry@npm:4.1.8"
   checksum: 10/18b09199bfc4f947b00cf81c824a011bdc59d797ad7360f4cbaf45966a42f6a8c359a22f84e700fc2c91ee177bec9b6ae583f1cd433040848fdaf16f4bf5165f
@@ -3979,7 +3979,7 @@ __metadata:
     eslint-config-prettier: "npm:10.1.9"
     eslint-plugin-prettier: "npm:5.5.7"
     generate-license-file: "npm:4.2.5"
-    glob: "npm:15.0.14"
+    glob: "npm:15.0.20"
     globals: "npm:17.15.0"
     limiter: "npm:4.1.0"
     mime: "npm:4.1.2"
